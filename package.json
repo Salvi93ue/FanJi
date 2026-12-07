@@ -1,0 +1,41 @@
+{
+  "name": "fanji",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "serve": "node --disable-warning=ExperimentalWarning server/server.mjs",
+    "test:engine": "tsx scripts/engine-test.ts",
+    "test:emotion": "tsx scripts/emotion-test.ts",
+    "test:server": "node --disable-warning=ExperimentalWarning --test scripts/server-test.mjs",
+    "test:all": "npm run test:server && npm run test:engine && npm run test:emotion",
+    "test:upgrade": "node scripts/upgrade-playtest.mjs",
+    "app:sync": "vite build && cap sync android",
+    "app:open": "cap open android",
+    "start": "vite build && node --disable-warning=ExperimentalWarning server/server.mjs",
+    "pack:deploy": "node scripts/pack-deploy.mjs",
+    "test:v4": "node scripts/v4-playtest.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.5.3",
+    "animejs": "^4.5.0",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/cli": "^8.5.3",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "playwright-core": "^1.64.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5"
+  }
+}

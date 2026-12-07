@@ -1,0 +1,11 @@
+# 凡几 v5 · Caddy 自动 HTTPS 反向代理模板
+# 将下面的 fanji.example.com 替换为你的域名，写入 /etc/caddy/Caddyfile 后执行 systemctl reload caddy
+# 安全说明：显式用 {remote_host} 覆写 X-Forwarded-For，与 fanji.service 的 HOST=127.0.0.1 + TRUST_PROXY=1 配套防限流伪造。
+
+fanji.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:5178 {
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Real-IP {remote_host}
+    }
+}

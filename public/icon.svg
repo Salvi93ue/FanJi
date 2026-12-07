@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#F4EFE6"/>
+  <g transform="translate(256 290)">
+    <polygon points="-150,-20 0,-70 -40,10" fill="#E9DFCD"/>
+    <polygon points="-150,-20 -40,10 -110,40" fill="#D9CBB3"/>
+    <polygon points="0,-70 120,-150 30,0" fill="#F7F1E6"/>
+    <polygon points="0,-70 30,0 -40,10" fill="#E2D5BF"/>
+    <polygon points="30,0 150,-40 60,40" fill="#C8553D"/>
+    <polygon points="30,0 60,40 -40,10" fill="#A9452F"/>
+    <polygon points="120,-150 150,-170 160,-140" fill="#C8553D"/>
+    <polygon points="0,-70 -60,-190 30,-20" fill="#FBF7EE"/>
+  </g>
+  <rect x="368" y="372" width="72" height="72" rx="6" fill="#C8553D" transform="rotate(-6 404 408)"/>
+  <text x="404" y="424" font-size="40" text-anchor="middle" fill="#FBF3EA" font-family="serif" transform="rotate(-6 404 408)">凡</text>
+</svg>

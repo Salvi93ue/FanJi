@@ -1,0 +1,56 @@
+/* 凡几 v4 · 小玩法的样式（单独一份，不改原有设计） */
+
+/* ---------- 纸约顶部小条 ---------- */
+.pstrip { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: -.1rem 0 .9rem; }
+.pchip {
+  display: inline-flex; align-items: center; gap: .3rem; min-height: 36px; padding: .2rem .8rem; border-radius: 999px;
+  background: var(--card); box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 4px 12px -6px rgba(70, 45, 20, .3); font-size: .86rem; color: var(--ink2);
+  transition: transform .3s var(--ease);
+}
+.pchip:hover { transform: translateY(-1px); }
+.pchip b { color: var(--zhu); font-weight: 600; font-family: var(--serif); }
+.pchip .dot { color: var(--ink3); }
+.nudges { display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; padding: .1rem .1rem .2rem; max-width: 100%; }
+.nudges::-webkit-scrollbar { display: none; }
+.nudge {
+  flex: none; display: inline-flex; align-items: center; gap: .25rem; min-height: 36px; padding: .15rem .7rem; border-radius: 999px; font-size: .84rem;
+  color: var(--ink2); background: rgba(200, 85, 61, .06); box-shadow: inset 0 0 0 1px rgba(200, 85, 61, .14); transition: transform .25s var(--ease), background .2s;
+}
+.nudge span { font-size: 1rem; }
+.nudge:hover { background: rgba(200, 85, 61, .12); transform: translateY(-1px) rotate(-1deg); }
+.nudge:active { transform: scale(.94); }
+.wx-pop { position: absolute; z-index: 25; top: calc(100% + .3rem); left: 0; width: min(440px, 100%); padding: .8rem .9rem; animation: pop-in .4s var(--ease); }
+.wx-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: .35rem; }
+.wx { display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .4rem 0; border-radius: 10px; font-size: .78rem; color: var(--ink2); background: rgba(0, 0, 0, .025); }
+.wx span { font-size: 1.35rem; }
+.wx.on { background: var(--dai); color: #F1F0EA; }
+@media (max-width: 760px) {
+  .pstrip { gap: .35rem; }
+  .pchip { font-size: .8rem; padding: .15rem .65rem; min-height: 34px; }
+  .nudges { width: 100%; }
+  .wx-row { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ---------- 灵感签 ---------- */
+.inspire { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .55rem; padding-top: .55rem; border-top: 1px dashed var(--line); font-size: .88rem; }
+.ins-tag { background: var(--zhu); color: #FBF3EA; border-radius: 2px; padding: 0 .45rem; font-size: .76rem; transform: rotate(-2deg); }
+.ins-q { color: var(--ink2); flex: 1 1 12rem; }
+.ins-b { min-height: 34px; padding: 0 .7rem; border-radius: 999px; background: rgba(0, 0, 0, .04); color: var(--ink2); font-size: .8rem; }
+.ins-b.on { background: rgba(62, 107, 110, .12); color: var(--dai); }
+.mood-lines { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .5rem; }
+.ml { min-height: 34px; padding: 0 .75rem; border-radius: 6px; font-size: .84rem; background: #fffaf1; box-shadow: 0 2px 6px -3px rgba(70, 45, 20, .35); color: var(--ink); transition: transform .25s var(--ease); }
+.ml:hover { transform: translateY(-1px) rotate(-.6deg); }
+
+/* ---------- 画活了 ---------- */
+.alive-toggle { display: flex; gap: .55rem; align-items: flex-start; margin-top: .6rem; padding: .55rem .7rem; border-radius: 8px; background: rgba(224, 169, 59, .12); font-size: .86rem; color: var(--ink2); cursor: pointer; line-height: 1.5; }
+.alive-toggle input { margin-top: .25rem; accent-color: var(--zhu); width: 18px; height: 18px; flex: none; }
+.alive-toggle b { color: var(--ink); }
+.alive-note { margin-top: .4rem; color: #8a5a3a; }
+
+/* ---------- 明信片 ---------- */
+.pc-modal { width: min(760px, 100%); }
+.pc-img { display: block; width: 100%; border-radius: 4px; box-shadow: 0 16px 30px -18px rgba(70, 45, 20, .6); }
+.pc-wait { padding: 3rem 0; text-align: center; color: var(--ink3); }
+
+/* ---------- 首页“还有这些小事” ---------- */
+.steps.more .step h3 { margin-top: 0; }

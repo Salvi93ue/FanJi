@@ -1,0 +1,417 @@
+// 凡几 v5 · 服务端 SQLite + 认证鉴权 + 零知识信箱 + 纸匣防越权 + AI 代理与熔断集成测试
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import http from 'node:http'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { createFanjiServer } from '../server/server.mjs'
+import { buildFeedbackMime } from '../server/mailer.mjs'
+
+const proofOf = (key) => crypto.createHash('sha256').update('fanji-pact-auth:' + key).digest('hex')
+
+async function listen(srv) {
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r))
+  return `http://127.0.0.1:${srv.address().port}`
+}
+
+async function reqJson(base, p, { method = 'GET', body, headers = {} } = {}) {
+  const r = await fetch(base + p, {
+    method,
+    headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+  const text = await r.text()
+  let json = null
+  try { json = JSON.parse(text) } catch {}
+  return { status: r.status, json, text }
+}
+
+test('凡几 v5 服务端全链路集成测试（SQLite / Auth / 零知识信箱 / 纸匣防越权 / 备份乐观锁 / AI 熔断与 SSRF）', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fanji-v5-srv-'))
+  // 写入一份旧版 store.json 验证无损迁移
+  fs.writeFileSync(path.join(tmpDir, 'store.json'), JSON.stringify({
+    seq: 1,
+    boxes: { oldbox1234: { data: 'legacy-cipher', t: Date.now() } },
+    mail: {},
+  }))
+
+  // 启动 Mock OpenAI 上游
+  let mockMode = 'ok'
+  let mockCalls = 0
+  const mockAi = http.createServer(async (req, res) => {
+    mockCalls++
+    const chunks = []
+    for await (const c of req) chunks.push(c)
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+    const userPrompt = body.messages?.[body.messages.length - 1]?.content || ''
+    if (mockMode === 'fail') {
+      res.writeHead(500, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ error: 'upstream down' }))
+    }
+    if (mockMode === 'bad_schema') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ body: 'NON_EXISTENT_XSS', move: 'fly', size: 999 }) } }],
+      }))
+    }
+    let content = '{"ok":true,"word":"千纸鹤"}'
+    if (userPrompt.includes('量子水母猫')) {
+      content = JSON.stringify({
+        name: '量子水母猫',
+        body: 'jelly',
+        look: { h: 215, s: 72, l: 68, ghost: true },
+        move: 'float',
+        size: 1.25,
+        tags: ['animal', 'cat', 'glow', 'magic', 'ILLEGAL_TAG_IGNORED'],
+        eats: ['star'],
+        emits: ['magic', 'light', 'ILLEGAL_ELEM'],
+        reason: '半透明漂浮的水母猫',
+      })
+    } else if (userPrompt.includes('纸笺内容')) {
+      content = JSON.stringify({
+        suggestions: [
+          { phrase: '热美式', reason: '陪你撑过加班夜', mood: 'tired', paper: 'amber' },
+          { phrase: '月亮船', reason: '早点休息好梦', mood: 'calm', paper: 'mist' },
+        ],
+      })
+    } else if (userPrompt.includes('事件序列')) {
+      content = JSON.stringify({ prose: '一阵小雨淋湿了小猫，纸灯笼悄悄亮起把它烘干了。' })
+    }
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ model: 'mock-gpt-v5', choices: [{ message: { content } }] }))
+  })
+  const mockBase = await listen(mockAi)
+  let app = null
+  t.after(async () => {
+    if (app) await app.close()
+    await new Promise((r) => mockAi.close(r))
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  })
+
+  app = createFanjiServer({
+    dataDir: tmpDir,
+    env: {
+      ...process.env,
+      ALLOW_LOCAL_AI_URL: '1',
+      FANJI_AI_BASE_URL: mockBase + '/v1',
+      FANJI_AI_API_KEY: 'sk-mock-secret',
+      FANJI_AI_MODEL: 'mock-gpt-v5',
+      FANJI_AI_TIMEOUT_MS: '3000',
+    },
+  })
+  const base = await listen(app.server)
+
+  await t.test('1. 旧 store.json 自动迁移与 ping v5', async () => {
+    const p = await reqJson(base, '/api/ping')
+    assert.equal(p.status, 200)
+    assert.equal(p.json.v, 5)
+    assert.equal(p.json.ai.serverConfigured, true)
+    assert.equal(fs.existsSync(path.join(tmpDir, 'store.json.migrated')), true)
+    const oldBox = await reqJson(base, '/api/box/oldbox1234')
+    assert.equal(oldBox.status, 200)
+    assert.equal(oldBox.json.data, 'legacy-cipher')
+    // 迁移旧纸匣严禁被可预测令牌 legacy:<id> 越权吊销
+    const legacyRev = await reqJson(base, '/api/box/oldbox1234/revoke', {
+      method: 'POST',
+      body: { revokeToken: 'legacy:oldbox1234' },
+    })
+    assert.equal(legacyRev.status, 403)
+  })
+
+  let tokenA = '', tokenB = ''
+  await t.test('2. 注册、重名冲突、登录、me、登出失效', async () => {
+    const r1 = await reqJson(base, '/api/auth/register', {
+      method: 'POST',
+      body: { username: 'alice_01', password: 'password123', displayName: '阿梨' },
+    })
+    assert.equal(r1.status, 200)
+    assert.equal(r1.json.user.displayName, '阿梨')
+    tokenA = r1.json.token
+
+    const dup = await reqJson(base, '/api/auth/register', {
+      method: 'POST',
+      body: { username: 'ALICE_01', password: 'password123' },
+    })
+    assert.equal(dup.status, 409)
+
+    const badPass = await reqJson(base, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'alice_01', password: 'wrongpassword' },
+    })
+    assert.equal(badPass.status, 401)
+
+    const okLogin = await reqJson(base, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'alice_01', password: 'password123' },
+    })
+    assert.equal(okLogin.status, 200)
+    const tempToken = okLogin.json.token
+
+    const me = await reqJson(base, '/api/auth/me', { headers: { authorization: `Bearer ${tempToken}` } })
+    assert.equal(me.status, 200)
+    assert.equal(me.json.user.username, 'alice_01')
+
+    await reqJson(base, '/api/auth/logout', { method: 'POST', headers: { authorization: `Bearer ${tempToken}` } })
+    const afterLogout = await reqJson(base, '/api/auth/me', { headers: { authorization: `Bearer ${tempToken}` } })
+    assert.equal(afterLogout.status, 401)
+
+    const r2 = await reqJson(base, '/api/auth/register', {
+      method: 'POST',
+      body: { username: 'bob_02', password: 'password456', displayName: '阿白' },
+    })
+    assert.equal(r2.status, 200)
+    tokenB = r2.json.token
+  })
+
+  await t.test('3. 信箱零知识 X-Pact-Proof 鉴权与幂等去重', async () => {
+    const pactId = 'pact_v5_test1'
+    const goodProof = proofOf('secret-key-xyz')
+    const badProof = proofOf('wrong-key')
+
+    const noProof = await reqJson(base, `/api/m/${pactId}`)
+    assert.equal(noProof.status, 401)
+
+    // GET 读取尚未初始化的信箱必须只读返回空数组，绝不抢注绑定错误的 access_hash
+    const probeGet = await reqJson(base, `/api/m/${pactId}`, { headers: { 'x-pact-proof': badProof } })
+    assert.equal(probeGet.status, 200)
+    assert.deepEqual(probeGet.json, [])
+
+    const post1 = await reqJson(base, `/api/m/${pactId}`, {
+      method: 'POST',
+      headers: { 'x-pact-proof': goodProof },
+      body: { from: 'sender_a1', data: 'cipher-1', clientMsgId: 'mid_0001' },
+    })
+    assert.equal(post1.status, 200)
+    assert.equal(post1.json.dedup, false)
+
+    // 同一 clientMsgId 重发不重复入库
+    const postDup = await reqJson(base, `/api/m/${pactId}`, {
+      method: 'POST',
+      headers: { 'x-pact-proof': goodProof },
+      body: { from: 'sender_a1', data: 'cipher-1', clientMsgId: 'mid_0001' },
+    })
+    assert.equal(postDup.status, 200)
+    assert.equal(postDup.json.seq, post1.json.seq)
+    assert.equal(postDup.json.dedup, true)
+
+    // 错误 Proof 拒绝读写
+    const badGet = await reqJson(base, `/api/m/${pactId}`, { headers: { 'x-pact-proof': badProof } })
+    assert.equal(badGet.status, 403)
+    const badPost = await reqJson(base, `/api/m/${pactId}`, {
+      method: 'POST',
+      headers: { 'x-pact-proof': badProof },
+      body: { from: 'hacker11', data: 'spam' },
+    })
+    assert.equal(badPost.status, 403)
+
+    const list = await reqJson(base, `/api/m/${pactId}?after=0`, { headers: { 'x-pact-proof': goodProof } })
+    assert.equal(list.status, 200)
+    assert.equal(list.json.length, 1)
+  })
+
+  await t.test('4. 纸匣防越权吊销（owner / revokeToken 校验）', async () => {
+    const created = await reqJson(base, '/api/box', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokenA}` },
+      body: { data: 'encrypted-box-payload' },
+    })
+    assert.equal(created.status, 200)
+    const { id, revokeToken } = created.json
+    assert.ok(id && revokeToken)
+
+    // 匿名与非创建者 B 尝试吊销均必须 403
+    const revAnon = await reqJson(base, `/api/box/${id}/revoke`, { method: 'POST', body: {} })
+    assert.equal(revAnon.status, 403)
+    const revOther = await reqJson(base, `/api/box/${id}/revoke`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokenB}` },
+      body: { revokeToken: 'fake-token-123456' },
+    })
+    assert.equal(revOther.status, 403)
+
+    // 用正确 revokeToken 成功吊销
+    const revOk = await reqJson(base, `/api/box/${id}/revoke`, {
+      method: 'POST',
+      body: { revokeToken },
+    })
+    assert.equal(revOk.status, 200)
+    const gone = await reqJson(base, `/api/box/${id}`)
+    assert.equal(gone.status, 404)
+  })
+
+  await t.test('5. 云端加密备份乐观锁与跨重启持久化', async () => {
+    const put1 = await reqJson(base, '/api/backup', {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${tokenA}` },
+      body: { baseRevision: 0, payloadEnc: 'enc-v1', payloadHash: 'h1', schemaVer: 2 },
+    })
+    assert.equal(put1.status, 200)
+    assert.equal(put1.json.revision, 1)
+
+    // 用旧版本 0 覆盖必须返回 409 Conflict
+    const conflict = await reqJson(base, '/api/backup', {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${tokenA}` },
+      body: { baseRevision: 0, payloadEnc: 'enc-stale', payloadHash: 'h2', schemaVer: 2 },
+    })
+    assert.equal(conflict.status, 409)
+    assert.equal(conflict.json.currentRevision, 1)
+
+    const put2 = await reqJson(base, '/api/backup', {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${tokenA}` },
+      body: { baseRevision: 1, payloadEnc: 'enc-v2', payloadHash: 'h2', schemaVer: 2 },
+    })
+    assert.equal(put2.status, 200)
+    assert.equal(put2.json.revision, 2)
+
+    const got = await reqJson(base, '/api/backup', { headers: { authorization: `Bearer ${tokenA}` } })
+    assert.equal(got.status, 200)
+    assert.equal(got.json.payloadEnc, 'enc-v2')
+  })
+
+  await t.test('6. 外部 AI 代理：白名单过滤、缓存命中、SSRF 拦截与熔断降级', async () => {
+    const beforeCalls = mockCalls
+    const c1 = await reqJson(base, '/api/ai/concept', {
+      method: 'POST',
+      body: { word: '量子水母猫' },
+    })
+    assert.equal(c1.status, 200)
+    assert.equal(c1.json.concept.body, 'jelly')
+    assert.equal(c1.json.concept.tags.includes('ILLEGAL_TAG_IGNORED'), false)
+    assert.equal(c1.json.concept.emits.includes('ILLEGAL_ELEM'), false)
+    assert.equal(c1.json.cached, false)
+
+    // 第二次查询命中 SQLite ai_cache，不再调用上游
+    const c2 = await reqJson(base, '/api/ai/concept', {
+      method: 'POST',
+      body: { word: '量子水母猫' },
+    })
+    assert.equal(c2.status, 200)
+    assert.equal(c2.json.cached, true)
+    assert.equal(mockCalls, beforeCalls + 1)
+
+    // SSRF 拦截云元数据地址、IPv4-mapped IPv6 与 CGNAT
+    const ssrf = await reqJson(base, '/api/ai/test', {
+      method: 'POST',
+      body: { custom: { baseUrl: 'http://169.254.169.254/latest/meta-data', apiKey: 'sk-x', model: 'm' } },
+    })
+    assert.equal(ssrf.status, 400)
+    const ssrfV6 = await reqJson(base, '/api/ai/test', {
+      method: 'POST',
+      body: { custom: { baseUrl: 'http://[::ffff:169.254.169.254]/latest', apiKey: 'sk-x', model: 'm' } },
+    })
+    assert.equal(ssrfV6.status, 400)
+
+    // 非法 Schema 拒绝并标记 fallback
+    mockMode = 'bad_schema'
+    const badSchema = await reqJson(base, '/api/ai/concept', {
+      method: 'POST',
+      body: { word: '乱码异兽', noCache: true },
+    })
+    assert.equal(badSchema.json.fallback, true)
+    assert.equal(badSchema.json.reason, 'schema_invalid')
+
+    // 连续 3 次上游 500 触发熔断器
+    mockMode = 'fail'
+    for (let i = 0; i < 3; i++) {
+      const f = await reqJson(base, '/api/ai/diary', { method: 'POST', body: { events: ['下雨', '淋湿'] } })
+      assert.equal(f.json.fallback, true)
+    }
+    const callsBeforeOpen = mockCalls
+    const openRes = await reqJson(base, '/api/ai/diary', { method: 'POST', body: { events: ['下雨', '淋湿'] } })
+    assert.equal(openRes.status, 503)
+    assert.equal(openRes.json.reason, 'circuit_open')
+    assert.equal(mockCalls, callsBeforeOpen) // 熔断期内零上游调用
+  })
+
+  await t.test('7. 手机号/邮箱登录注册 + 宣纸图形验证码 + 6位动态验证码闭环', async () => {
+    const cap = await reqJson(base, '/api/auth/captcha')
+    assert.equal(cap.status, 200)
+    assert.ok(cap.json.id && cap.json.svg.includes('<svg'))
+
+    // 不带动态验证码直接用邮箱注册必须被拒绝
+    const noCode = await reqJson(base, '/api/auth/register', {
+      method: 'POST',
+      body: { account: 'fanji_user@example.com', password: 'password123', displayName: '宣纸客' },
+    })
+    assert.equal(noCode.status, 400)
+
+    // 发送动态验证码并用真实派发码完成邮箱注册
+    const sent = await reqJson(base, '/api/auth/send-code', {
+      method: 'POST',
+      body: { target: 'fanji_user@example.com' },
+    })
+    assert.equal(sent.status, 200)
+    assert.match(sent.json.demoCode, /^\d{6}$/)
+
+    const regMail = await reqJson(base, '/api/auth/register', {
+      method: 'POST',
+      body: { account: 'fanji_user@example.com', password: 'password123', displayName: '宣纸客', verifyCode: sent.json.demoCode },
+    })
+    assert.equal(regMail.status, 200)
+    assert.equal(regMail.json.user.email, 'fanji_user@example.com')
+
+    // 同一邮箱忽略大小写可直接登录
+    const loginMail = await reqJson(base, '/api/auth/login', {
+      method: 'POST',
+      body: { account: 'FANJI_USER@example.com', password: 'password123' },
+    })
+    assert.equal(loginMail.status, 200)
+    assert.equal(loginMail.json.user.displayName, '宣纸客')
+
+    // 手机号验证码注册与登录
+    const sentPhone = await reqJson(base, '/api/auth/send-code', {
+      method: 'POST',
+      body: { target: '13800138000' },
+    })
+    assert.equal(sentPhone.status, 200)
+    const regPhone = await reqJson(base, '/api/auth/register', {
+      method: 'POST',
+      body: { account: '13800138000', password: 'password123', displayName: '纸鸢' , verifyCode: sentPhone.json.demoCode },
+    })
+    assert.equal(regPhone.status, 200)
+    assert.equal(regPhone.json.user.phone, '13800138000')
+  })
+
+  await t.test('8. 建议与 Bug 反馈：最多3张压缩图校验、防SVG/超大体积、落库与MIME打包', async () => {
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
+    // 超过 3 张图片必须 400 拒绝
+    const tooMany = await reqJson(base, '/api/feedback', {
+      method: 'POST',
+      body: { category: 'bug', content: '测试超过三张图片应该拒绝', images: [tinyPng, tinyPng, tinyPng, tinyPng] },
+    })
+    assert.equal(tooMany.status, 400)
+
+    // 非法 SVG data URL 必须 400 拒绝（防 XSS）
+    const badMime = await reqJson(base, '/api/feedback', {
+      method: 'POST',
+      body: { category: 'bug', content: '测试非法图片格式拦截', images: ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='] },
+    })
+    assert.equal(badMime.status, 400)
+
+    // 正常提交 3 张压缩图成功落库并返回 salll_L@163.com
+    const okFb = await reqJson(base, '/api/feedback', {
+      method: 'POST',
+      body: { category: 'suggestion', content: '很喜欢纸庭的八音盒和慢递飞鸽！', contact: 'test@example.com', images: [tinyPng, tinyPng, tinyPng] },
+    })
+    assert.equal(okFb.status, 200)
+    assert.equal(okFb.json.ok, true)
+    assert.equal(okFb.json.targetEmail, 'salll_L@163.com')
+
+    // 验证 MIME 邮件打包包含主题、正文与 3 个图片附件且目标为 salll_L@163.com
+    const mime = buildFeedbackMime({
+      from: 'salll_L@163.com',
+      to: 'salll_L@163.com',
+      subject: '[凡几反馈 · 建议与想法] #fb_test',
+      text: '测试邮件正文\n.dot-line',
+      images: [tinyPng, tinyPng, tinyPng],
+    })
+    assert.ok(mime.includes('To: <salll_L@163.com>'))
+    assert.ok(mime.includes('feedback-1.png') && mime.includes('feedback-3.png'))
+    assert.ok(mime.includes('..dot-line') === false || mime.includes('Content-Transfer-Encoding: base64'))
+  })
+})

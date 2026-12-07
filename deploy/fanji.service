@@ -1,0 +1,23 @@
+[Unit]
+Description=Fanji (凡几) messenger and web server
+After=network.target
+
+[Service]
+Type=simple
+User=fanji
+WorkingDirectory=/opt/fanji
+Environment=NODE_ENV=production
+Environment=PORT=5178
+Environment=HOST=127.0.0.1
+Environment=TRUST_PROXY=1
+Environment=FANJI_DATA=/var/lib/fanji
+EnvironmentFile=-/etc/fanji.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server/server.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/fanji
+
+[Install]
+WantedBy=multi-user.target
