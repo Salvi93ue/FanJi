@@ -6,11 +6,26 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
 import { createFanjiServer } from '../server/server.mjs'
 import { openFanjiDb } from '../server/db.mjs'
 import { buildFeedbackMime } from '../server/mailer.mjs'
 
 const proofOf = (key) => crypto.createHash('sha256').update('fanji-pact-auth:' + key).digest('hex')
+
+test('Workbench SQLite 快照能从只读连接备份 WAL 中已提交的数据', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fanji-backup-test-'))
+  const source = path.join(dir, 'live.db')
+  const snap = path.join(dir, 'backup.db')
+  const writer = new DatabaseSync(source)
+  try {
+    writer.exec('PRAGMA journal_mode = WAL; CREATE TABLE sample (id INTEGER); INSERT INTO sample VALUES (1)')
+    const reader = new DatabaseSync(source, { readOnly: true })
+    try { reader.prepare('VACUUM INTO ?').run(snap) } finally { reader.close() }
+    const backup = new DatabaseSync(snap, { readOnly: true })
+    try { assert.equal(backup.prepare('SELECT COUNT(*) AS total FROM sample').get().total, 1) } finally { backup.close() }
+  } finally { writer.close(); fs.rmSync(dir, { recursive: true, force: true }) }
+})
 
 async function listen(srv) {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r))
