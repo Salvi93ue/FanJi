@@ -7,7 +7,7 @@ import { PactPage } from './pages/Pact'
 import { Join, Receive, Play } from './pages/Other'
 import {
   startSync, onNotice, publicBase, setPublicBase, apiBase, setApiBase, ping, isLocalUrl,
-  authLogin, authLogout, authMe, pushCloudBackup, pullCloudBackup,
+  authLogin, authLogout, authMe, pushCloudBackup, pullCloudBackup, fetchMyFeedbacks,
   type AuthUser,
 } from './sync'
 import { normalizeSceneId } from './engine/scenes'
@@ -285,8 +285,27 @@ export default function App() {
   const [settings, setSettings] = useState(false)
   const [authModal, setAuthModal] = useState<'login' | 'register' | null>(null)
   const [feedback, setFeedback] = useState(false)
+  const [fbUnread, setFbUnread] = useState(false)
   const [help, setHelp] = useState(false)
   const [motion, setMotionState] = useState<Motion>(readMotion)
+  const hasAccount = !!getAuthToken() && db.profile?.mode === 'account'
+  const fbSeenKey = db.profile?.userId ? `fanji.fbSeenAt:${db.profile.userId}` : 'fanji.fbSeenAt'
+
+  useEffect(() => {
+    if (route === '/admin/login' || !hasAccount) { setFbUnread(false); return }
+    let active = true
+    const check = () => {
+      void fetchMyFeedbacks().then(items => {
+        if (!active) return
+        const latest = items.reduce((max, item) => Math.max(max, item.processedAt || 0), 0)
+        const seen = Number(localStorage.getItem(fbSeenKey) || '0')
+        setFbUnread(latest > seen)
+      }).catch(() => {})
+    }
+    check()
+    const timer = window.setInterval(check, 60_000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [route, hasAccount, fbSeenKey])
 
   const setMotion = (m: Motion) => {
     setMotionState(m)
@@ -371,7 +390,6 @@ export default function App() {
   else if (seg[0] === 'pacts') page = <Home showPacts />
   else page = <Home />
   const landing = seg.length === 0
-  const hasAccount = !!getAuthToken() && db.profile?.mode === 'account'
   return (
     <div className="app">
       <header className={'top' + (landing ? ' on-hero' : '')}>
@@ -399,8 +417,16 @@ export default function App() {
               onClick={() => setAuthModal('login')}
             >登录 / 注册</button>
           )}
-          <button type="button" className="help-entry" onClick={() => setFeedback(true)} aria-haspopup="dialog" aria-expanded={feedback} title="建议与 Bug 反馈">
+          <button
+            type="button"
+            className={'help-entry' + (fbUnread ? ' has-unread' : '')}
+            onClick={() => setFeedback(true)}
+            aria-haspopup="dialog"
+            aria-expanded={feedback}
+            title={fbUnread ? '你的反馈已处理，点此查看回复' : '建议与 Bug 反馈'}
+          >
             <span className="help-ico" aria-hidden="true">✎</span><span className="help-txt">反馈</span>
+            {fbUnread && <i className="acct-dot" aria-hidden="true" />}
           </button>
           <button type="button" className="help-entry" onClick={() => setHelp(true)} aria-haspopup="dialog" aria-expanded={help} title="怎么玩">
             <span className="help-ico" aria-hidden="true">?</span><span className="help-txt">怎么玩</span>
@@ -422,7 +448,18 @@ export default function App() {
         </footer>
       )}
       {help && <Help open onClose={() => setHelp(false)} />}
-      {feedback && <FeedbackModal onClose={() => setFeedback(false)} />}
+      {feedback && (
+        <FeedbackModal
+          initialTab={fbUnread ? 'mine' : 'submit'}
+          onViewedMine={(latest) => {
+            if (latest > 0) {
+              try { localStorage.setItem(fbSeenKey, String(latest)) } catch {}
+            }
+            setFbUnread(false)
+          }}
+          onClose={() => setFeedback(false)}
+        />
+      )}
       {authModal && (
         <AuthModal
           defaultTab={authModal}

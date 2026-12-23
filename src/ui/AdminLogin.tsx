@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 type UserRow = { id: string; username: string; hasPhone: boolean; hasEmail: boolean; emailVerified: boolean; createdAt: number }
-type FeedbackRow = { id: string; category: string; content: string; emailed: boolean; createdAt: number; processedAt: number | null }
+type FeedbackRow = { id: string; category: string; content: string; emailed: boolean; createdAt: number; processedAt: number | null; adminReply: string }
 type PageData = { rows: UserRow[] | FeedbackRow[]; total: number; page: number; size: number }
 const dateTime = (ts: number) => new Date(ts).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
 const fbCategory: Record<string, string> = { suggestion: '建议', bug: '问题', other: '其他' }
@@ -13,6 +13,7 @@ function AdminData({ token, onExpire }: { token: string; onExpire: () => void })
   const [data, setData] = useState<PageData | null>(null)
   const [error, setError] = useState('')
   const [updating, setUpdating] = useState(false)
+  const [replies, setReplies] = useState<Record<string, string>>({})
   useEffect(() => {
     const controller = new AbortController()
     setData(null); setError('')
@@ -33,11 +34,15 @@ function AdminData({ token, onExpire }: { token: string; onExpire: () => void })
 
   const updateStatus = async (row: FeedbackRow) => {
     setUpdating(true); setError('')
+    const nextProcessed = !row.processedAt
+    const reply = nextProcessed ? (replies[row.id] ?? row.adminReply ?? '').trim().slice(0, 300) : ''
     try {
+      const body = nextProcessed ? { processed: true, reply } : { processed: false }
       const r = await fetch(`/api/admin/feedback/${encodeURIComponent(row.id)}/status`, { method: 'PATCH', redirect: 'error',
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ processed: !row.processedAt }) })
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) })
       if (r.status === 401) { onExpire(); return }
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '更新失败')
+      if (nextProcessed) setReplies(prev => { const next = { ...prev }; delete next[row.id]; return next })
       setData(null); setVersion(v => v + 1)
     } catch (e) { setError(e instanceof Error ? e.message : '更新失败') }
     finally { setUpdating(false) }
@@ -59,6 +64,21 @@ function AdminData({ token, onExpire }: { token: string; onExpire: () => void })
       <strong>{fbCategory[row.category] || '反馈'} · {row.id}</strong>
       <p className="hint">{dateTime(row.createdAt)} · {row.emailed ? 'SMTP 已接收' : '未标记已发送'} · {row.processedAt ? `已处理 ${dateTime(row.processedAt)}` : '待处理'}</p>
       <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.content}</p>
+      {row.processedAt && row.adminReply && (
+        <p className="hint" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>处理回复：{row.adminReply}</p>
+      )}
+      {!row.processedAt && (
+        <div className="field" style={{ marginBottom: '.45rem' }}>
+          <input
+            className="input"
+            maxLength={300}
+            disabled={updating}
+            value={replies[row.id] ?? ''}
+            onChange={e => setReplies(prev => ({ ...prev, [row.id]: e.target.value }))}
+            placeholder="处理回复（选填，最多 300 字；登录用户可在站内「我的反馈」看到）"
+          />
+        </div>
+      )}
       <button type="button" className="btn sm" disabled={updating} onClick={() => void updateStatus(row)}>{row.processedAt ? '改回待处理' : '标记已处理'}</button>
     </article>)}
     {data && kind === 'users' && (data.rows as UserRow[]).map(row => <article key={row.id} style={{ borderTop: '1px solid var(--line)', padding: '.7rem 0' }}>

@@ -455,8 +455,22 @@ test('用户名注册、可选邮箱绑定、密码重置和隔离的管理员�
 
   const adminRequest = (endpoint, { method = 'GET', body, token = admin.json.token } = {}) =>
     reqJson(base, `/api/admin/${endpoint}`, { method, body, headers: headers(token) })
-  const fb = app.db.createFeedback({ category: 'suggestion', content: '隔离库中的反馈正文', contact: 'private@example.com', images: [], ip: 'local-test' })
-  assert.equal(fb.status, 200)
+  const fbRes = await reqJson(base, '/api/feedback', {
+    method: 'POST',
+    body: { category: 'suggestion', content: '隔离库中的反馈正文', contact: 'private@example.com', images: [] },
+    headers: headers(registered.json.token),
+  })
+  assert.equal(fbRes.status, 200)
+  const fb = fbRes.json
+  assert.equal((await reqJson(base, '/api/feedback/mine')).status, 401)
+  assert.equal((await reqJson(base, '/api/feedback/mine', { headers: headers(admin.json.token) })).status, 401)
+  assert.deepEqual((await reqJson(base, '/api/feedback/mine', { headers: headers(ownerToken) })).json.items, [])
+  const mineBefore = await reqJson(base, '/api/feedback/mine', { headers: headers(registered.json.token) })
+  assert.equal(mineBefore.status, 200)
+  assert.equal(mineBefore.json.items.length, 1)
+  assert.equal(mineBefore.json.items[0].processedAt, null)
+  assert.equal(mineBefore.json.items[0].adminReply, '')
+
   assert.equal((await adminRequest('feedback', { token: '' })).status, 401)
   assert.equal((await adminRequest('users', { token: ownerToken })).status, 401)
   assert.equal((await adminRequest(`feedback/${fb.id}/status`, { method: 'PATCH', body: { processed: true }, token: registered.json.token })).status, 401)
@@ -468,17 +482,27 @@ test('用户名注册、可选邮箱绑定、密码重置和隔离的管理员�
   assert.deepEqual((await adminRequest('users?page=2')).json.rows, [])
   const readFeedback = async () => (await adminRequest('feedback')).json.rows.find(record => record.id === fb.id)
   const statusPath = `feedback/${fb.id}/status`
-  assert.deepEqual(Object.keys(await readFeedback()).sort(), ['category', 'content', 'createdAt', 'emailed', 'id', 'processedAt'])
+  assert.deepEqual(Object.keys(await readFeedback()).sort(), ['adminReply', 'category', 'content', 'createdAt', 'emailed', 'id', 'processedAt'])
   assert.equal((await readFeedback()).processedAt, null)
   assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: true, content: '不允许修改' } })).status, 400)
+  assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: true, reply: 'a'.repeat(301) } })).status, 400)
   assert.equal((await adminRequest(statusPath, { method: 'DELETE' })).status, 404)
-  assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: true } })).status, 200)
+  assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: true, reply: '已修复该问题，谢谢反馈！' } })).status, 200)
   const processed = await readFeedback()
   assert.ok(processed.processedAt > 0)
   assert.equal(processed.content, '隔离库中的反馈正文')
+  assert.equal(processed.adminReply, '已修复该问题，谢谢反馈！')
   assert.equal(processed.emailed, false)
+  const mineAfter = await reqJson(base, '/api/feedback/mine', { headers: headers(registered.json.token) })
+  assert.equal(mineAfter.status, 200)
+  assert.ok(mineAfter.json.items[0].processedAt > 0)
+  assert.equal(mineAfter.json.items[0].adminReply, '已修复该问题，谢谢反馈！')
   assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: false } })).status, 200)
   assert.equal((await readFeedback()).processedAt, null)
+  assert.equal((await readFeedback()).adminReply, '')
+  const mineReverted = await reqJson(base, '/api/feedback/mine', { headers: headers(registered.json.token) })
+  assert.equal(mineReverted.json.items[0].processedAt, null)
+  assert.equal(mineReverted.json.items[0].adminReply, '')
 
   await withCaptcha('password-reset-code', { username: 'OWNER_OLD', email: adminEmail })
   const resetCode = mailbox.get(adminEmail)

@@ -10,11 +10,13 @@ header.top {
   padding-top: calc(.55rem + var(--safe-t));
 }
 .gear { position: relative; }
-.gear.signed .acct-dot {
+.gear.signed .acct-dot,
+.help-entry.has-unread .acct-dot {
   position: absolute; right: 8px; top: 8px;
   width: 7px; height: 7px; border-radius: 50%;
   background: var(--zhu); box-shadow: 0 0 0 2px var(--paper);
 }
+.help-entry { position: relative; }
 
 /* ---------- 纸庭瘦身顶栏 & 雅集抽屉 ---------- */
 .hud-subrow { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
@@ -359,6 +361,23 @@ header.top {
 .fb-add:hover:not(:disabled) { background: rgba(200, 85, 61, .07); border-color: var(--zhu); color: var(--zhu); }
 .fb-add small { font-size: .7rem; color: var(--ink3); }
 .fb-done { text-align: center; padding: 1.2rem .4rem; }
+.fb-mine { display: flex; flex-direction: column; }
+.fb-empty { padding: 1.2rem .5rem; text-align: center; line-height: 1.7; }
+.fb-list { display: flex; flex-direction: column; gap: .65rem; max-height: 54vh; overflow-y: auto; padding-right: .15rem; }
+.fb-item {
+  padding: .65rem .75rem; border-radius: 6px;
+  background: rgba(244, 239, 230, .58); border: 1px solid rgba(130, 96, 62, .18);
+}
+.fb-item-body { margin: .38rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.fb-badge { font-size: .74rem; padding: .1rem .48rem; border-radius: 999px; }
+.fb-badge.done { background: rgba(62, 107, 110, .14); color: var(--dai); }
+.fb-badge.pending { background: rgba(130, 96, 62, .12); color: var(--ink2); }
+.fb-reply {
+  margin-top: .55rem; padding: .48rem .65rem; border-radius: 4px;
+  background: rgba(62, 107, 110, .08); border-left: 2px solid var(--dai);
+}
+.fb-reply-head { font-size: .76rem; color: var(--dai); margin-bottom: .2rem; }
+.fb-reply-body { margin: 0; font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 
 @media (max-width: 600px) {
   .opened-row { flex-wrap: wrap; }

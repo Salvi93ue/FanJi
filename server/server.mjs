@@ -197,9 +197,15 @@ export function createFanjiServer(opts = {}) {
             return send(res, 200, db.adminPage(kind, page, 20))
           }
           if (kind === 'feedback' && parts.length === 5 && parts[4] === 'status' && okId(parts[3]) && req.method === 'PATCH') {
-            const b = await readBody(req, 2048)
-            if (typeof b?.processed !== 'boolean' || Object.keys(b).length !== 1) return send(res, 400, { error: '只允许更新处理状态' })
-            return db.setFeedbackProcessed(parts[3], b.processed) ? send(res, 200, { ok: true }) : send(res, 404, { error: '未找到这条反馈' })
+            const b = await readBody(req, 4096)
+            const keys = b && typeof b === 'object' ? Object.keys(b) : []
+            if (typeof b?.processed !== 'boolean' || keys.some(k => k !== 'processed' && k !== 'reply')) {
+              return send(res, 400, { error: '只允许更新处理状态和回复内容' })
+            }
+            if (b.reply !== undefined && (typeof b.reply !== 'string' || b.reply.length > 300)) {
+              return send(res, 400, { error: '处理回复最多 300 字' })
+            }
+            return db.setFeedbackProcessed(parts[3], b.processed, b.reply) ? send(res, 200, { ok: true }) : send(res, 404, { error: '未找到这条反馈' })
           }
           return send(res, 404, { error: '不支持此管理操作' })
         }
@@ -383,7 +389,11 @@ export function createFanjiServer(opts = {}) {
         }
 
         // ---- 意见建议与 Bug 反馈（文字 + ≤3 张压缩图，落库防丢 + 直发 salll_L@163.com） ----
-        if (parts[1] === 'feedback' && req.method === 'POST') {
+        if (parts[1] === 'feedback' && parts[2] === 'mine' && parts.length === 3 && req.method === 'GET') {
+          if (!auth) return send(res, 401, { error: '请先登录名印查看我的反馈' })
+          return send(res, 200, { items: db.listUserFeedbacks(auth.id) })
+        }
+        if (parts[1] === 'feedback' && parts.length === 2 && req.method === 'POST') {
           if (!limit('fb:' + ip, 5, 10 * 60e3)) {
             return send(res, 429, { error: '提交太频繁啦，请过几分钟再发' })
           }

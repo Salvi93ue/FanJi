@@ -166,6 +166,7 @@ export function openFanjiDb(dataDir) {
   if (!userCols.has('email_verified_at')) db.exec('ALTER TABLE users ADD COLUMN email_verified_at INTEGER')
   const feedbackCols = new Set(db.prepare('PRAGMA table_info(feedbacks)').all().map(c => c.name))
   if (!feedbackCols.has('processed_at')) db.exec('ALTER TABLE feedbacks ADD COLUMN processed_at INTEGER')
+  if (!feedbackCols.has('admin_reply')) db.exec("ALTER TABLE feedbacks ADD COLUMN admin_reply TEXT NOT NULL DEFAULT ''")
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL;
@@ -274,10 +275,14 @@ export function openFanjiDb(dataDir) {
       FROM users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
     `),
     listAdminFeedback: db.prepare(`
-      SELECT id, category, content, emailed, created_at AS createdAt, processed_at AS processedAt
+      SELECT id, category, content, emailed, created_at AS createdAt, processed_at AS processedAt, admin_reply AS adminReply
       FROM feedbacks ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
     `),
-    setFeedbackProcessed: db.prepare('UPDATE feedbacks SET processed_at = CASE WHEN ? IS NULL THEN NULL ELSE COALESCE(processed_at, ?) END WHERE id = ?'),
+    listUserFeedbacks: db.prepare(`
+      SELECT id, category, content, created_at AS createdAt, processed_at AS processedAt, admin_reply AS adminReply
+      FROM feedbacks WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 50
+    `),
+    setFeedbackProcessed: db.prepare('UPDATE feedbacks SET processed_at = ?, admin_reply = ? WHERE id = ?'),
   }
 
   return {
@@ -590,9 +595,21 @@ export function openFanjiDb(dataDir) {
       return { rows, total: st.countFeedbacks.get().n, page, size }
     },
 
-    setFeedbackProcessed(id, processed) {
+    listUserFeedbacks(userId) {
+      return st.listUserFeedbacks.all(userId).map(row => ({
+        id: row.id,
+        category: row.category,
+        content: row.content,
+        createdAt: row.createdAt,
+        processedAt: row.processedAt ?? null,
+        adminReply: row.adminReply || '',
+      }))
+    },
+
+    setFeedbackProcessed(id, processed, reply = '') {
       const at = processed ? Date.now() : null
-      return st.setFeedbackProcessed.run(at, at, id).changes === 1
+      const note = processed ? String(reply || '').trim().slice(0, 300) : ''
+      return st.setFeedbackProcessed.run(at, note, id).changes === 1
     },
 
     // ---- 过期清理 ----

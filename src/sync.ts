@@ -646,6 +646,27 @@ export function syncPendingKeepsakes(p: PactRec) {
   }
 }
 
+export interface MyFeedbackItem {
+  id: string
+  category: 'suggestion' | 'bug' | 'other'
+  content: string
+  createdAt: number
+  processedAt: number | null
+  adminReply: string
+}
+
+/** 读取当前登录账号提交过的反馈及其处理状态与作者回复 */
+export async function fetchMyFeedbacks(): Promise<MyFeedbackItem[]> {
+  if (!getAuthToken()) return []
+  const r = await fetch(`${apiBase()}/api/feedback/mine`, {
+    headers: authHeaders(),
+    cache: 'no-store',
+  })
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(d.error || '读取反馈记录失败')
+  return Array.isArray(d.items) ? d.items : []
+}
+
 /** 提交意见建议或 Bug 反馈（文字 + 最多 3 张前端压缩图） */
 export async function submitFeedback(payload: {
   category: 'suggestion' | 'bug' | 'other'
