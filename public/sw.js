@@ -1,5 +1,5 @@
 // 凡几 · 离线缓存：壳与静态资源走缓存，/api 永远走网络
-const C = 'fanji-v4'
+const C = 'fanji-v5-20261222'
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg']).catch(() => {}))) })
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())))
 self.addEventListener('fetch', e => {

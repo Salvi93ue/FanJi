@@ -21,6 +21,9 @@ import './upgrade.css'
 import './v4.css'
 import './v5.css'
 
+// 工信部 ICP 备案号（可在构建时用 VITE_ICP 覆盖；留空则不显示页脚）
+const ICP_NO = ((import.meta.env.VITE_ICP as string | undefined) ?? '浙ICP备2026115153号').trim()
+
 export const go = (path: string) => { location.hash = '#' + path; scrollTo({ top: 0 }) }
 export const useStore = () => useSyncExternalStore(subscribe, version)
 
@@ -410,6 +413,11 @@ export default function App() {
         </div>
       </header>
       {page}
+      {ICP_NO && (
+        <footer className="site-icp">
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{ICP_NO}</a>
+        </footer>
+      )}
       {help && <Help open onClose={() => setHelp(false)} />}
       {feedback && <FeedbackModal onClose={() => setFeedback(false)} />}
       {authModal && (

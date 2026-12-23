@@ -382,6 +382,17 @@ header.top {
 }
 .cloud-form { display: flex; flex-direction: column; gap: .55rem; }
 
+/* 页脚 · 工信部 ICP 备案号（低调居中） */
+.site-icp {
+  margin-top: auto; padding: 1.1rem 1rem 1.3rem; text-align: center;
+  font-size: .76rem; letter-spacing: .04em; color: var(--ink3, #8c8478);
+}
+.site-icp a { color: inherit; text-decoration: none; }
+.site-icp a:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+  .site-icp { padding-bottom: calc(4.6rem + var(--safe-b, 0px)); }
+}
+
 /* 兜底：确保纸庭内触发的弹层在 modal-open 锁庭期间始终可点击 */
 body.modal-open .garden .mask,
 body.modal-open .garden .mask * {
