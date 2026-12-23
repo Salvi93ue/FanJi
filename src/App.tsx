@@ -7,7 +7,7 @@ import { PactPage } from './pages/Pact'
 import { Join, Receive, Play } from './pages/Other'
 import {
   startSync, onNotice, publicBase, setPublicBase, apiBase, setApiBase, ping, isLocalUrl,
-  authRegister, authLogin, authLogout, authMe, pushCloudBackup, pullCloudBackup,
+  authLogin, authLogout, authMe, pushCloudBackup, pullCloudBackup,
   type AuthUser,
 } from './sync'
 import { normalizeSceneId } from './engine/scenes'
@@ -15,6 +15,7 @@ import { getAiConfig, setAiConfig, fetchAiStatus, testAiConnection, type AiConfi
 import { Help, AUTHOR_EMAIL } from './ui/Help'
 import { AuthModal } from './ui/AuthModal'
 import { FeedbackModal } from './ui/FeedbackModal'
+import { EmailAccess } from './ui/EmailAccess'
 import { refreshDemo, ensureDemo } from './demo'
 import './drawing.css'
 import './upgrade.css'
@@ -452,11 +453,10 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
       : null,
   )
   const [cloudMeta, setCloudMeta] = useState<{ revision: number; updatedAt: number } | null>(null)
-  const [authTab, setAuthTab] = useState<'login' | 'register'>('login')
   const [uname, setUname] = useState('')
   const [pwd, setPwd] = useState('')
-  const [dname, setDname] = useState(db.profile?.name || '')
   const [authBusy, setAuthBusy] = useState(false)
+  const [bindingEmail, setBindingEmail] = useState(false)
   const [authNote, setAuthNote] = useState<{ ok: boolean; text: string } | null>(null)
   const [passphrase, setPassphrase] = useState('')
   const [cloudBusy, setCloudBusy] = useState(false)
@@ -506,11 +506,9 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
     if (!uname.trim() || !pwd) { setAuthNote({ ok: false, text: '请先填好名印账号与口令。' }); return }
     setAuthBusy(true); setAuthNote(null)
     try {
-      const u = authTab === 'register'
-        ? await authRegister(uname.trim(), pwd, dname.trim() || undefined)
-        : await authLogin(uname.trim(), pwd)
+      const u = await authLogin(uname.trim(), pwd)
       setAuthUser(u); setPwd('')
-      setAuthNote({ ok: true, text: authTab === 'register' ? `名印「${u.displayName}」已立好，现在可以开启加密云匣了。` : `欢迎回来，${u.displayName}。` })
+      setAuthNote({ ok: true, text: `欢迎回来，${u.displayName}。` })
       const me = await authMe()
       if (me) setCloudMeta(me.backup)
     } catch (e) {
@@ -667,10 +665,6 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
             <div className="hint" style={{ marginTop: 0 }}>
               当前全部数据保存在本机，<b>无需账号也能安心使用</b>；如需换设备或云端留底，可立一个名印并开启端到端加密云匣。
             </div>
-            <div className="seg" role="group" aria-label="账号操作" style={{ marginBottom: '.6rem' }}>
-              <button type="button" aria-pressed={authTab === 'login'} onClick={() => { setAuthTab('login'); setAuthNote(null) }}>登录名印</button>
-              <button type="button" aria-pressed={authTab === 'register'} onClick={() => { setAuthTab('register'); setAuthNote(null) }}>新立名印</button>
-            </div>
             <div className="cloud-form">
               <div className="field">
                 <label htmlFor="acct-u">手机号 / 邮箱 / 账号名</label>
@@ -678,19 +672,13 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
               </div>
               <div className="field">
                 <label htmlFor="acct-p">登录密码（至少 6 位）</label>
-                <input id="acct-p" className="input" type="password" value={pwd} onChange={e => setPwd(e.target.value)} placeholder="输入密码" autoComplete={authTab === 'register' ? 'new-password' : 'current-password'} />
+                <input id="acct-p" className="input" type="password" value={pwd} onChange={e => setPwd(e.target.value)} placeholder="输入密码" autoComplete="current-password" />
               </div>
-              {authTab === 'register' && (
-                <div className="field">
-                  <label htmlFor="acct-n">纸笺落款名（可选）</label>
-                  <input id="acct-n" className="input" value={dname} onChange={e => setDname(e.target.value)} placeholder={db.profile?.name || '显示在纸笺上的名字'} maxLength={16} />
-                </div>
-              )}
               <div className="row" style={{ marginTop: '.4rem', gap: '.45rem', flexWrap: 'wrap' }}>
                 <button type="button" className="btn zhu sm" disabled={authBusy} onClick={() => void submitAuth()}>
-                  {authBusy ? '正在递交…' : authTab === 'register' ? '立此名印' : '登录名印'}
+                  {authBusy ? '正在登录…' : '登录名印'}
                 </button>
-                <button type="button" className="btn ghost sm" onClick={onOpenAuth}>用手机号/邮箱验证码注册 →</button>
+                <button type="button" className="btn ghost sm" onClick={onOpenAuth}>用用户名注册 →</button>
               </div>
             </div>
           </div>
@@ -703,6 +691,15 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
                 {cloudMeta && <div className="faint" style={{ marginTop: '.2rem' }}>云匣版本 v{cloudMeta.revision} · 更新于 {new Date(cloudMeta.updatedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>}
               </div>
               <button type="button" className="btn ghost sm" onClick={() => { void authLogout(false).then(() => { setAuthUser(null); setCloudMeta(null); setAuthNote({ ok: true, text: '已退出名印，本机纸笺与纸庭都完好留着。' }) }) }}>退出名印</button>
+            </div>
+            <div className="field" style={{ marginTop: '.7rem' }}>
+              {authUser.emailVerified ? <p className="hint">找回密码邮箱已验证。</p> : bindingEmail ? (
+                <EmailAccess mode="bind" onClose={() => setBindingEmail(false)} onDone={() => {
+                  setBindingEmail(false)
+                  setAuthNote({ ok: true, text: '邮箱已验证并绑定，可用于找回密码。' })
+                  void authMe().then(result => { if (result) setAuthUser(result.user) })
+                }} />
+              ) : <button className="btn ghost sm" type="button" onClick={() => setBindingEmail(true)}>绑定找回密码邮箱（可选）</button>}
             </div>
             <div className="field" style={{ marginTop: '.7rem' }}>
               <label htmlFor="cloud-pass">端到端加密云匣密语（服务端不可见，忘掉不可找回）</label>

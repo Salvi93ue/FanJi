@@ -7,10 +7,10 @@ const b64Header = (s) => `=?UTF-8?B?${Buffer.from(safeHeader(s), 'utf8').toStrin
 const wrapBase64 = (b64) => b64.replace(/.{1,76}/g, '$&\r\n')
 
 /** 构造标准 multipart/mixed MIME 邮件（带正文 + 最多 3 张压缩截图附件） */
-export function buildFeedbackMime({ from, to, subject, text, images = [] }) {
+export function buildFeedbackMime({ from, to, subject, text, images = [], fromName = '凡几 · 用户反馈信箱' }) {
   const boundary = `----FanjiFB_${crypto.randomBytes(10).toString('hex')}`
   const lines = [
-    `From: ${b64Header('凡几 · 用户反馈信箱')} <${safeHeader(from)}>`,
+    `From: ${b64Header(fromName)} <${safeHeader(from)}>`,
     `To: <${safeHeader(to)}>`,
     `Subject: ${b64Header(subject)}`,
     `Date: ${new Date().toUTCString()}`,
@@ -135,6 +135,31 @@ export function createFeedbackMailer(env = process.env) {
         return { sent: true }
       } catch (e) {
         return { sent: false, reason: e instanceof Error ? e.message : 'smtp_error' }
+      }
+    },
+  }
+}
+
+export function createRegistrationMailer(env = process.env, transport = smtpSendRaw) {
+  const host = String(env.FANJI_SMTP_HOST || 'smtp.163.com').trim()
+  const port = Number(env.FANJI_SMTP_PORT || 465)
+  const user = String(env.FANJI_SMTP_USER || '').trim()
+  const pass = String(env.FANJI_SMTP_PASS || '').trim()
+  const configured = () => !!(host && Number.isInteger(port) && port > 0 && port <= 65535 && user && pass)
+  return {
+    configured,
+    async sendCode(to, code, purpose) {
+      if (!configured()) return false
+      try {
+        const action = purpose === 'bind' ? '绑定邮箱' : '重置密码'
+        const mime = buildFeedbackMime({
+          from: user, to, fromName: '凡几 · 名印验证', subject: `凡几${action}验证码`,
+          text: `你的${action}验证码是：${code}。5 分钟内有效，请勿转发。若这不是你的操作，可忽略此邮件。`,
+        })
+        await transport({ host, port, user, pass, from: user, to, mime })
+        return true
+      } catch {
+        return false
       }
     },
   }

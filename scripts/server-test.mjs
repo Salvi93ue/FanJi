@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { createFanjiServer } from '../server/server.mjs'
+import { openFanjiDb } from '../server/db.mjs'
 import { buildFeedbackMime } from '../server/mailer.mjs'
 
 const proofOf = (key) => crypto.createHash('sha256').update('fanji-pact-auth:' + key).digest('hex')
@@ -94,6 +95,8 @@ test('凡几 v5 服务端全链路集成测试（SQLite / Auth / 零知识信箱
     dataDir: tmpDir,
     env: {
       ...process.env,
+      FANJI_SMTP_USER: '',
+      FANJI_SMTP_PASS: '',
       ALLOW_LOCAL_AI_URL: '1',
       FANJI_AI_BASE_URL: mockBase + '/v1',
       FANJI_AI_API_KEY: 'sk-mock-secret',
@@ -121,19 +124,13 @@ test('凡几 v5 服务端全链路集成测试（SQLite / Auth / 零知识信箱
   })
 
   let tokenA = '', tokenB = ''
-  await t.test('2. 注册、重名冲突、登录、me、登出失效', async () => {
-    const r1 = await reqJson(base, '/api/auth/register', {
-      method: 'POST',
-      body: { username: 'alice_01', password: 'password123', displayName: '阿梨' },
-    })
+  await t.test('2. 旧账号登录、重复账号、me、登出失效', async () => {
+    const r1 = await app.db.register({ username: 'alice_01', password: 'password123', displayName: '阿梨' })
     assert.equal(r1.status, 200)
-    assert.equal(r1.json.user.displayName, '阿梨')
-    tokenA = r1.json.token
+    assert.equal(r1.user.displayName, '阿梨')
+    tokenA = r1.token
 
-    const dup = await reqJson(base, '/api/auth/register', {
-      method: 'POST',
-      body: { username: 'ALICE_01', password: 'password123' },
-    })
+    const dup = await app.db.register({ username: 'ALICE_01', password: 'password123' })
     assert.equal(dup.status, 409)
 
     const badPass = await reqJson(base, '/api/auth/login', {
@@ -157,12 +154,9 @@ test('凡几 v5 服务端全链路集成测试（SQLite / Auth / 零知识信箱
     const afterLogout = await reqJson(base, '/api/auth/me', { headers: { authorization: `Bearer ${tempToken}` } })
     assert.equal(afterLogout.status, 401)
 
-    const r2 = await reqJson(base, '/api/auth/register', {
-      method: 'POST',
-      body: { username: 'bob_02', password: 'password456', displayName: '阿白' },
-    })
+    const r2 = await app.db.register({ username: 'bob_02', password: 'password456', displayName: '阿白' })
     assert.equal(r2.status, 200)
-    tokenB = r2.json.token
+    tokenB = r2.token
   })
 
   await t.test('3. 信箱零知识 X-Pact-Proof 鉴权与幂等去重', async () => {
@@ -327,53 +321,15 @@ test('凡几 v5 服务端全链路集成测试（SQLite / Auth / 零知识信箱
     assert.equal(mockCalls, callsBeforeOpen) // 熔断期内零上游调用
   })
 
-  await t.test('7. 手机号/邮箱登录注册 + 宣纸图形验证码 + 6位动态验证码闭环', async () => {
-    const cap = await reqJson(base, '/api/auth/captcha')
-    assert.equal(cap.status, 200)
-    assert.ok(cap.json.id && cap.json.svg.includes('<svg'))
-
-    // 不带动态验证码直接用邮箱注册必须被拒绝
-    const noCode = await reqJson(base, '/api/auth/register', {
-      method: 'POST',
-      body: { account: 'fanji_user@example.com', password: 'password123', displayName: '宣纸客' },
-    })
-    assert.equal(noCode.status, 400)
-
-    // 发送动态验证码并用真实派发码完成邮箱注册
-    const sent = await reqJson(base, '/api/auth/send-code', {
-      method: 'POST',
-      body: { target: 'fanji_user@example.com' },
-    })
-    assert.equal(sent.status, 200)
-    assert.match(sent.json.demoCode, /^\d{6}$/)
-
-    const regMail = await reqJson(base, '/api/auth/register', {
-      method: 'POST',
-      body: { account: 'fanji_user@example.com', password: 'password123', displayName: '宣纸客', verifyCode: sent.json.demoCode },
-    })
-    assert.equal(regMail.status, 200)
-    assert.equal(regMail.json.user.email, 'fanji_user@example.com')
-
-    // 同一邮箱忽略大小写可直接登录
-    const loginMail = await reqJson(base, '/api/auth/login', {
-      method: 'POST',
-      body: { account: 'FANJI_USER@example.com', password: 'password123' },
-    })
-    assert.equal(loginMail.status, 200)
-    assert.equal(loginMail.json.user.displayName, '宣纸客')
-
-    // 手机号验证码注册与登录
-    const sentPhone = await reqJson(base, '/api/auth/send-code', {
-      method: 'POST',
-      body: { target: '13800138000' },
-    })
-    assert.equal(sentPhone.status, 200)
-    const regPhone = await reqJson(base, '/api/auth/register', {
-      method: 'POST',
-      body: { account: '13800138000', password: 'password123', displayName: '纸鸢' , verifyCode: sentPhone.json.demoCode },
-    })
-    assert.equal(regPhone.status, 200)
-    assert.equal(regPhone.json.user.phone, '13800138000')
+  await t.test('7. 未配置 SMTP 时不返回演示码，既有手机号密码登录仍可用', async () => {
+    const sent = await reqJson(base, '/api/auth/password-reset-code', { method: 'POST', body: { username: 'alice_01', email: 'fanji_user@example.com' } })
+    assert.equal(sent.status, 503)
+    assert.equal(sent.json.demoCode, undefined)
+    const old = await app.db.register({ phone: '13800138000', password: 'password123', displayName: '纸鸢' })
+    assert.equal(old.status, 200)
+    const login = await reqJson(base, '/api/auth/login', { method: 'POST', body: { account: '13800138000', password: 'password123' } })
+    assert.equal(login.status, 200)
+    assert.equal(login.json.user.id, old.user.id)
   })
 
   await t.test('8. 建议与 Bug 反馈：最多3张压缩图校验、防SVG/超大体积、落库与MIME打包', async () => {
@@ -414,4 +370,79 @@ test('凡几 v5 服务端全链路集成测试（SQLite / Auth / 零知识信箱
     assert.ok(mime.includes('feedback-1.png') && mime.includes('feedback-3.png'))
     assert.ok(mime.includes('..dot-line') === false || mime.includes('Content-Transfer-Encoding: base64'))
   })
+})
+
+test('用户名注册、可选邮箱绑定与密码重置', async (t) => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fanji-email-test-'))
+  const mailbox = new Map()
+  let deliveryFails = false
+  const ownerEmail = 'owner@example.com'
+  const password = 'password123'
+  const legacyDb = openFanjiDb(dataDir)
+  const seed = await legacyDb.register({ username: 'owner_old', email: ownerEmail, password })
+  assert.equal(seed.status, 200)
+  legacyDb.close()
+  const app = createFanjiServer({
+    dataDir, makeCaptchaCode: () => 'ABCD',
+    env: { FANJI_SMTP_USER: 'sender@example.com', FANJI_SMTP_PASS: 'mock-only' },
+    registrationMailTransport: async ({ to, mime }) => {
+      const encoded = mime.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n--')[0]
+      const text = Buffer.from(encoded, 'base64').toString('utf8')
+      mailbox.set(to, text.match(/\d{6}/)?.[0])
+      if (deliveryFails) throw new Error('mock SMTP failure')
+    },
+  })
+  t.after(async () => { await app.close(); fs.rmSync(dataDir, { recursive: true, force: true }) })
+  const base = await listen(app.server)
+  const headers = token => token ? { authorization: `Bearer ${token}` } : {}
+  const call = (endpoint, method, body, token) => reqJson(base, `/api/auth/${endpoint}`, { method, body, headers: headers(token) })
+  const post = (endpoint, body, token) => call(endpoint, 'POST', body, token)
+  const withCaptcha = async (endpoint, body, token) => {
+    const cap = await reqJson(base, '/api/auth/captcha')
+    assert.equal(cap.status, 200)
+    return post(endpoint, { ...body, captchaId: cap.json.id, captchaCode: 'ABCD' }, token)
+  }
+  for (const value of ['222', '13800138001', 'person@example.com', 'bad@']) {
+    assert.equal((await withCaptcha('register', { username: value, password })).status, 400)
+  }
+  const username = 'new_user'
+  assert.equal((await post('register', { username, password })).status, 400)
+  const registered = await withCaptcha('register', { username, password, displayName: '宣纸客' })
+  assert.equal(registered.status, 200)
+  assert.equal(registered.json.user.email, null)
+  assert.equal(registered.json.user.phone, null)
+  assert.equal(mailbox.size, 0)
+  assert.equal((await withCaptcha('register', { username: 'NEW_USER', password })).status, 409)
+  assert.equal((await post('login', { account: 'NEW_USER', password })).status, 200)
+
+  const ownerLogin = await post('login', { account: 'owner_old', password })
+  assert.equal(ownerLogin.status, 200)
+  const ownerToken = ownerLogin.json.token
+
+  const request = await withCaptcha('password-reset-code', { username: 'owner_old', email: ownerEmail })
+  assert.deepEqual(request.json, { ok: true })
+  assert.equal(mailbox.size, 0)
+
+  const bind = await withCaptcha('email-bind-code', { email: ownerEmail, password }, ownerToken)
+  assert.deepEqual(bind.json, { ok: true })
+  const bindCode = mailbox.get(ownerEmail)
+  assert.match(bindCode, /^\d{6}$/)
+  assert.equal((await post('email-bind', { email: ownerEmail, password, code: bindCode }, ownerToken)).status, 200)
+  assert.equal((await call('me', 'GET', undefined, ownerToken)).json.user.emailVerified, true)
+
+  await withCaptcha('password-reset-code', { username: 'OWNER_OLD', email: ownerEmail })
+  const resetCode = mailbox.get(ownerEmail)
+  const reset = { username: 'owner_old', email: ownerEmail, code: resetCode, password: 'new-password456' }
+  assert.equal((await post('password-reset', reset)).status, 200)
+  assert.equal((await post('password-reset', reset)).status, 400)
+  assert.equal((await call('me', 'GET', undefined, ownerToken)).status, 401)
+  assert.equal((await post('login', { account: 'owner_old', password })).status, 401)
+  assert.equal((await post('login', { account: 'owner_old', password: reset.password })).status, 200)
+
+  deliveryFails = true
+  const failedAccount = 'failed@example.com'
+  const failed = await withCaptcha('email-bind-code', { email: failedAccount, password }, registered.json.token)
+  assert.equal(failed.status, 502)
+  assert.equal(failed.json.demoCode, undefined)
+  assert.equal((await post('email-bind', { email: failedAccount, password, code: mailbox.get(failedAccount) }, registered.json.token)).status, 400)
 })

@@ -7,7 +7,7 @@ import { AuthCard } from '../ui/AuthModal'
 import { World } from '../engine/world'
 import { go, toast } from '../App'
 
-/** 迎新认证门：收到纸匣或纸约链接的新朋友，可直接通过手机/邮箱注册或登录并自动完成收匣/结约 */
+/** 迎新认证门：用用户名注册或原账号登录后收匣/结约 */
 function AuthGate({
   children,
   hint,
@@ -55,7 +55,7 @@ export function Join({ id, k, peer, seed, sceneId }: { id: string; k: string; pe
         <p className="muted">你们各有一只橱柜，共用一座纸庭。</p></div>
       <AuthGate
         hint={`注册 / 登录，接住 ${peerName} 的纸约`}
-        subtitle="新朋友用手机或邮箱注册登录后，会自动与对方结成纸约，以后随时可以互寄纸匣与纸飞机。"
+        subtitle="新朋友可用用户名注册，已有账号可直接登录，随后就能接受纸约、互寄纸匣与纸飞机。"
         actionLabel="注册并接受纸约"
         onReady={acceptJoin}
       >
@@ -121,7 +121,7 @@ export function Receive({ secret, refStr }: { secret: string; refStr: string }) 
           })}</div>
           <AuthGate
             hint={`注册 / 登录，收下 ${data.pact.from} 的这一匣`}
-            subtitle="从未玩过也没关系！用手机或邮箱注册登录后，会自动收进你的橱柜并与对方结成纸约，从此可以随时互寄。"
+            subtitle="从未玩过也没关系！用用户名注册后，就能把来信收进橱柜，并与对方结成纸约。"
             actionLabel="注册登录并收进橱柜"
             onReady={doAccept}
           >

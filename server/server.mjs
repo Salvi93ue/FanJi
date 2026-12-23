@@ -7,7 +7,7 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { openFanjiDb } from './db.mjs'
 import { createAiProxy } from './ai.mjs'
-import { createFeedbackMailer } from './mailer.mjs'
+import { createFeedbackMailer, createRegistrationMailer } from './mailer.mjs'
 
 const __dir = path.dirname(fileURLToPath(import.meta.url))
 const MIME = {
@@ -22,6 +22,15 @@ const MIME = {
 }
 
 const okId = (s) => typeof s === 'string' && /^[a-zA-Z0-9_-]{4,48}$/.test(s)
+const registrationEmail = (s) => {
+  if (typeof s !== 'string') return ''
+  const email = s.trim().toLowerCase()
+  const [local] = email.split('@')
+  return email.length <= 254 && local.length <= 64
+    && /^[a-z0-9_+%'-]+(?:\.[a-z0-9_+%'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(email) ? email : ''
+}
+const usernameForRegistration = (s) => typeof s === 'string' && /^[a-zA-Z0-9_\u4e00-\u9fa5]{2,20}$/.test(s) && !/^\d+$/.test(s)
+const validPassword = (s) => typeof s === 'string' && s.length >= 8 && s.length <= 128
 
 const send = (res, code, body, type = 'application/json') => {
   res.writeHead(code, {
@@ -72,6 +81,7 @@ export function createFanjiServer(opts = {}) {
   const db = openFanjiDb(DATA)
   const ai = createAiProxy({ db, env })
   const mailer = createFeedbackMailer(env)
+  const registrationMailer = createRegistrationMailer(env, opts.registrationMailTransport)
 
   // 限流器（内存窗口，支持测试注入/重置）
   const hits = new Map()
@@ -89,7 +99,7 @@ export function createFanjiServer(opts = {}) {
   const hitsTimer = setInterval(() => hits.clear(), 30 * 60e3)
   hitsTimer.unref()
 
-  // ---- 宣纸印章风 SVG 图形验证码 & 6 位手机/邮箱动态验证码 ----
+  // ---- 图形验证码与按用途、账号和邮箱隔离的一次性邮件验证码 ----
   const captchas = new Map() // id -> { answer, exp }
   const verifyCodes = new Map() // target -> { code, exp, tries, sentAt }
   const CAPTCHA_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
@@ -101,6 +111,7 @@ export function createFanjiServer(opts = {}) {
     let code = ''
     const bytes = crypto.randomBytes(4)
     for (let i = 0; i < 4; i++) code += CAPTCHA_CHARS[bytes[i] % CAPTCHA_CHARS.length]
+    if (opts.makeCaptchaCode) code = opts.makeCaptchaCode()
     const id = crypto.randomBytes(10).toString('base64url')
     captchas.set(id, { answer: code, exp: now + 5 * 60e3 })
     const palette = ['#b84a34', '#3e6b6e', '#7d5a3b', '#52496d']
@@ -126,14 +137,34 @@ export function createFanjiServer(opts = {}) {
     return rec.answer.toLowerCase() === input.trim().toLowerCase()
   }
   const consumeVerifyCode = (target, input) => {
-    const key = String(target || '').trim().toLowerCase()
-    const rec = verifyCodes.get(key)
-    if (!rec || rec.exp < Date.now()) { verifyCodes.delete(key); return false }
+    if (typeof input !== 'string' || !/^\d{6}$/.test(input.trim())) return false
+    const rec = verifyCodes.get(target)
+    if (!rec || rec.pending || !rec.code || rec.exp <= Date.now()) return false
     rec.tries++
-    if (rec.tries > 5) { verifyCodes.delete(key); return false }
-    if (rec.code !== String(input || '').trim()) return false
-    verifyCodes.delete(key)
-    return true
+    const matches = rec.code === input.trim()
+    if (matches || rec.tries >= 5) rec.code = ''
+    return matches
+  }
+  const queueMailCode = (key, email, purpose) => {
+    const now = Date.now()
+    for (const [k, rec] of verifyCodes) {
+      if (!rec.pending && rec.exp <= now && now - rec.sentAt >= 45e3) verifyCodes.delete(k)
+    }
+    const prev = verifyCodes.get(key)
+    if (prev?.pending || (prev && now - prev.sentAt < 45e3)) return null
+    if (verifyCodes.size >= 500 || !limit('email-target:' + email, 5, 10 * 60e3) || !limit('auth-mail', 60, 10 * 60e3)) return null
+    const code = String(crypto.randomInt(100000, 1000000))
+    const rec = { pending: true, code: '', exp: 0, tries: 0, sentAt: now }
+    verifyCodes.set(key, rec)
+    const deadline = new Promise(resolve => {
+      const timeout = setTimeout(() => resolve(false), 15_000)
+      timeout.unref()
+    })
+    return Promise.race([registrationMailer.sendCode(email, code, purpose), deadline]).then(sent => {
+      rec.pending = false
+      if (sent) { rec.code = code; rec.sentAt = Date.now(); rec.exp = rec.sentAt + 5 * 60e3 }
+      return sent
+    })
   }
 
   const srv = http.createServer(async (req, res) => {
@@ -159,49 +190,56 @@ export function createFanjiServer(opts = {}) {
             if (!limit('cap:' + ip, 60, 60e3)) return send(res, 429, { error: '获取验证码太快了，请稍候' })
             return send(res, 200, createCaptcha())
           }
-          if (parts[2] === 'send-code' && req.method === 'POST') {
+          if (['email-bind-code', 'password-reset-code'].includes(parts[2]) && req.method === 'POST') {
+            const binding = parts[2] === 'email-bind-code'
+            if (binding && (!auth || auth.emailVerified)) return send(res, auth ? 409 : 401, { error: auth ? '此账号已绑定邮箱' : '请先登录' })
             if (!limit('code:' + ip, 20, 10 * 60e3)) return send(res, 429, { error: '发送验证码过于频繁，请稍后再试' })
             const b = await readBody(req, 8e3)
-            const target = String(b.target || '').trim()
-            const isPhone = /^1[3-9]\d{9}$/.test(target)
-            const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(target)
-            if (!isPhone && !isEmail) return send(res, 400, { error: '请输入有效的 11 位手机号或邮箱地址' })
-            if (b.captchaId && !consumeCaptcha(b.captchaId, b.captchaCode)) {
+            const email = registrationEmail(b?.email)
+            const username = typeof b?.username === 'string' ? b.username.trim().slice(0, 254) : ''
+            if (!email || (!binding && !username)) return send(res, 400, { error: '请填写正确的邮箱及账号信息' })
+            if (!registrationMailer.configured()) return send(res, 503, { error: '邮箱验证码服务暂不可用，请稍后再试' })
+            if (!consumeCaptcha(b.captchaId, b.captchaCode)) {
               return send(res, 400, { error: '图形验证码不正确或已过期，请刷新后重试' })
             }
-            const key = target.toLowerCase()
-            const prev = verifyCodes.get(key)
-            const now = Date.now()
-            if (prev && now - prev.sentAt < 45e3) {
-              return send(res, 429, { error: `请 ${Math.ceil((45e3 - (now - prev.sentAt)) / 1000)} 秒后再重新获取验证码` })
+            if (binding) {
+              if (!(await db.verifyEmailBindingPassword(auth.id, b.password))) return send(res, 403, { error: '请检查当前密码及邮箱绑定状态' })
+              const queued = queueMailCode(`bind:${auth.id}:${email}`, email, 'bind')
+              if (!queued) return send(res, 429, { error: '请稍后再获取验证码' })
+              return (await queued) ? send(res, 200, { ok: true }) : send(res, 502, { error: '邮件发送失败，请稍后再试' })
             }
-            const code = String(100000 + (crypto.randomBytes(4).readUInt32BE(0) % 900000))
-            verifyCodes.set(key, { code, exp: now + 5 * 60e3, tries: 0, sentAt: now })
-            // 若未配置外部短信/SMTP 网关，返回演示派发码（便于本机/轻量云/答辩零费用实测完整校验链）
-            return send(res, 200, {
-              ok: true,
-              channel: isPhone ? 'phone' : 'email',
-              mode: 'demo',
-              demoCode: code,
-              expiresIn: 300,
-              hint: `演示模式已生成 6 位验证码（有效 5 分钟）：${code}`,
-            })
+            const owner = db.verifiedEmailOwner(username, email)
+            if (owner) void queueMailCode(`reset:${owner}:${email}`, email, 'reset')
+            return send(res, 200, { ok: true })
+          }
+          if (parts[2] === 'email-bind' && req.method === 'POST') {
+            if (!auth) return send(res, 401, { error: '请先登录' })
+            if (!limit(`bind:${auth.id}`, 15, 10 * 60e3)) return send(res, 429, { error: '操作过于频繁' })
+            const b = await readBody(req, 8e3)
+            const email = registrationEmail(b?.email)
+            const passHash = email && await db.verifyEmailBindingPassword(auth.id, b.password)
+            if (!passHash || !consumeVerifyCode(`bind:${auth.id}:${email}`, b.code)) return send(res, 400, { error: '密码或验证码不正确，或邮箱已绑定' })
+            return db.bindEmail(auth.id, email, passHash) ? send(res, 200, { ok: true }) : send(res, 409, { error: '邮箱无法绑定，可能已被使用' })
+          }
+          if (parts[2] === 'password-reset' && req.method === 'POST') {
+            if (!limit('reset:' + ip, 20, 10 * 60e3)) return send(res, 429, { error: '操作过于频繁' })
+            const b = await readBody(req, 8e3)
+            if (!validPassword(b?.password)) return send(res, 400, { error: '新密码长度需在 8~128 位之间' })
+            const email = registrationEmail(b.email)
+            const owner = email && typeof b.username === 'string' && db.verifiedEmailOwner(b.username.trim(), email)
+            if (!owner || !consumeVerifyCode(`reset:${owner}:${email}`, b.code) || !(await db.resetPassword(owner, email, b.password))) {
+              return send(res, 400, { error: '账号信息或验证码无效，请检查后重试' })
+            }
+            return send(res, 200, { ok: true })
           }
           if (parts[2] === 'register' && req.method === 'POST') {
             if (!limit('reg:' + ip, 20, 10 * 60e3)) return send(res, 429, { error: '注册过于频繁，请稍候' })
             const b = await readBody(req, 16e3)
-            const rawAcct = String(b.account || b.username || b.email || b.phone || '').trim()
-            const isContact = /^1[3-9]\d{9}$/.test(rawAcct) || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(rawAcct)
-            if (b.verifyCode !== undefined || isContact) {
-              if (!consumeVerifyCode(rawAcct, b.verifyCode)) {
-                return send(res, 400, { error: '动态验证码不对或已过期，请先点「获取验证码」' })
-              }
-            } else if (b.captchaId !== undefined) {
-              if (!consumeCaptcha(b.captchaId, b.captchaCode)) {
-                return send(res, 400, { error: '图形验证码不对或已过期' })
-              }
-            }
-            const r = await db.register(b)
+            const account = typeof (b?.username ?? b?.account) === 'string' ? (b.username ?? b.account).trim() : ''
+            if (!usernameForRegistration(account)) return send(res, 400, { error: '用户名需为 2~20 位中英文、数字或下划线，不能全是数字' })
+            if (!validPassword(b.password)) return send(res, 400, { error: '密码长度需在 8~128 位之间' })
+            if (!consumeCaptcha(b.captchaId, b.captchaCode)) return send(res, 400, { error: '图形验证码不正确或已过期' })
+            const r = await db.register({ account, password: b.password, displayName: typeof b.displayName === 'string' ? b.displayName : undefined })
             return r.error ? send(res, r.status, { error: r.error }) : send(res, 200, { user: r.user, token: r.token })
           }
           if (parts[2] === 'login' && req.method === 'POST') {
@@ -225,7 +263,7 @@ export function createFanjiServer(opts = {}) {
             if (req.method === 'GET') {
               const bk = db.getBackup(auth.id)
               return send(res, 200, {
-                user: { id: auth.id, username: auth.username, displayName: auth.displayName, email: auth.email, phone: auth.phone, createdAt: auth.createdAt },
+                user: { id: auth.id, username: auth.username, displayName: auth.displayName, email: auth.email, emailVerified: auth.emailVerified, phone: auth.phone, createdAt: auth.createdAt },
                 backup: bk ? { revision: bk.revision, updatedAt: bk.updatedAt, schemaVer: bk.schemaVer } : null,
               })
             }

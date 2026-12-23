@@ -163,6 +163,7 @@ export function openFanjiDb(dataDir) {
   const userCols = new Set(db.prepare('PRAGMA table_info(users)').all().map(c => c.name))
   if (!userCols.has('email')) db.exec('ALTER TABLE users ADD COLUMN email TEXT')
   if (!userCols.has('phone')) db.exec('ALTER TABLE users ADD COLUMN phone TEXT')
+  if (!userCols.has('email_verified_at')) db.exec('ALTER TABLE users ADD COLUMN email_verified_at INTEGER')
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL;
@@ -218,12 +219,17 @@ export function openFanjiDb(dataDir) {
   const st = {
     getUserByName: db.prepare('SELECT * FROM users WHERE username = ?'),
     getUserByLogin: db.prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE OR phone = ?'),
+    getUserAuth: db.prepare('SELECT * FROM users WHERE id = ?'),
+    getVerifiedOwner: db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE AND email = ? AND email_verified_at IS NOT NULL'),
+    bindVerifiedEmail: db.prepare('UPDATE users SET email = ?, email_verified_at = ?, updated_at = ? WHERE id = ? AND email_verified_at IS NULL AND pass_hash = ?'),
+    resetVerifiedPassword: db.prepare('UPDATE users SET pass_hash = ?, updated_at = ? WHERE id = ? AND email = ? AND email_verified_at IS NOT NULL'),
+    deleteUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     getUserById: db.prepare('SELECT id, username, display_name, email, phone, created_at, updated_at FROM users WHERE id = ?'),
     insUser: db.prepare('INSERT INTO users (id, username, display_name, email, phone, pass_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     updUserName: db.prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?'),
     insSession: db.prepare('INSERT INTO sessions (token_hash, user_id, device_label, expires_at, created_at) VALUES (?, ?, ?, ?, ?)'),
     getSession: db.prepare(`
-      SELECT s.token_hash, s.user_id, s.expires_at, u.username, u.display_name, u.email, u.phone, u.created_at AS user_created_at
+      SELECT s.token_hash, s.user_id, s.expires_at, s.device_label, u.username, u.display_name, u.email, u.email_verified_at, u.phone, u.created_at AS user_created_at
       FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ?
     `),
@@ -313,6 +319,7 @@ export function openFanjiDb(dataDir) {
       }
       const now = Date.now()
       const token = crypto.randomBytes(32).toString('base64url')
+      if (st.getUserAuth.get(row.id)?.pass_hash !== row.pass_hash) return { error: '账号或密码不对', status: 401 }
       st.insSession.run(sha256Hex(token), row.id, String(deviceLabel).slice(0, 40), now + SESSION_TTL_MS, now)
       return {
         status: 200,
@@ -342,6 +349,7 @@ export function openFanjiDb(dataDir) {
         username: row.username,
         displayName: row.display_name,
         email: row.email || null,
+        emailVerified: !!row.email_verified_at,
         phone: row.phone || null,
         createdAt: row.user_created_at,
       }
@@ -349,6 +357,37 @@ export function openFanjiDb(dataDir) {
 
     logout(tokenHash) {
       if (tokenHash) st.delSession.run(tokenHash)
+    },
+
+    verifiedEmailOwner(username, email) {
+      return st.getVerifiedOwner.get(username, email)?.id || ''
+    },
+
+    async verifyEmailBindingPassword(userId, password) {
+      const row = st.getUserAuth.get(userId)
+      return row && !row.email_verified_at && typeof password === 'string' && password.length <= 128
+        && await verifyPassword(password, row.pass_hash) ? row.pass_hash : ''
+    },
+
+    bindEmail(userId, email, passHash) {
+      const occupied = st.getUserByLogin.get(email, email, email)
+      if (occupied && occupied.id !== userId) return false
+      const now = Date.now()
+      return st.bindVerifiedEmail.run(email, now, now, userId, passHash).changes === 1
+    },
+
+    async resetPassword(userId, email, password) {
+      const passHash = await hashPassword(password)
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        const changed = st.resetVerifiedPassword.run(passHash, Date.now(), userId, email).changes === 1
+        if (changed) st.deleteUserSessions.run(userId)
+        db.exec('COMMIT')
+        return changed
+      } catch (e) {
+        db.exec('ROLLBACK')
+        throw e
+      }
     },
 
     updateDisplayName(userId, displayName) {

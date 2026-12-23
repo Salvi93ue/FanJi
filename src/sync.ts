@@ -68,6 +68,7 @@ export interface AuthUser {
   username: string
   displayName: string
   email?: string | null
+  emailVerified?: boolean
   phone?: string | null
   createdAt: number
 }
@@ -79,37 +80,23 @@ export async function fetchCaptcha(): Promise<{ id: string; svg: string }> {
   return d
 }
 
-export async function sendVerifyCode(params: { target: string; captchaId?: string; captchaCode?: string }): Promise<{ ok: boolean; channel: 'phone' | 'email'; mode: string; demoCode?: string; hint?: string }> {
-  const r = await fetch(`${apiBase()}/api/auth/send-code`, {
+export async function submitEmailAccess(action: 'email-bind-code' | 'email-bind' | 'password-reset-code' | 'password-reset', params: Record<string, string>): Promise<void> {
+  const r = await fetch(`${apiBase()}/api/auth/${action}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: action.startsWith('email-bind') ? authHeaders({ 'content-type': 'application/json' }) : { 'content-type': 'application/json' },
     body: JSON.stringify(params),
   })
   const d = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(d.error || '发送验证码失败')
-  return d
+  if (!r.ok || d.ok !== true) throw new Error(d.error || '操作失败，请稍后再试')
 }
 
 export async function authRegister(
-  accountOrOpts: string | { account: string; password: string; displayName?: string; verifyCode?: string; captchaId?: string; captchaCode?: string },
-  password?: string,
-  displayName?: string,
+  opts: { username: string; password: string; displayName: string; captchaId: string; captchaCode: string },
 ): Promise<AuthUser> {
-  const payload = typeof accountOrOpts === 'string'
-    ? { account: accountOrOpts, username: accountOrOpts, password: password || '', displayName: displayName || db.profile?.name || accountOrOpts }
-    : {
-        account: accountOrOpts.account,
-        username: accountOrOpts.account,
-        password: accountOrOpts.password,
-        displayName: accountOrOpts.displayName || db.profile?.name || '',
-        verifyCode: accountOrOpts.verifyCode,
-        captchaId: accountOrOpts.captchaId,
-        captchaCode: accountOrOpts.captchaCode,
-      }
   const r = await fetch(`${apiBase()}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(opts),
   })
   const d = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(d.error || '注册失败')

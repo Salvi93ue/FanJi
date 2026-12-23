@@ -87,7 +87,7 @@ export function Home({ showPacts = false }: { showPacts?: boolean }) {
           <div className="scroll">向下 · 登录注册或体验纸庭</div>
         </section>
 
-        {/* 首屏下方第一站：登录 / 注册名印（手机号/邮箱 + 密码 + 昵称 + 验证码），一眼可见，随后才是试玩区 */}
+        {/* 首屏下方第一站：登录 / 注册名印，随后是试玩区 */}
         <section className="section auth-first" id="start">
           {signedIn && db.profile ? (
             <div className="paper home-welcome crease">
@@ -104,7 +104,7 @@ export function Home({ showPacts = false }: { showPacts?: boolean }) {
               <AuthCard
                 defaultTab="register"
                 title="登录或注册凡几名印"
-                subtitle="支持手机号或邮箱注册登录，折好的纸匣可生成链接寄给 TA，对方通过链接注册即自动与你结成纸约。"
+                subtitle="新账号用用户名注册，不必填写邮箱。折好的纸匣可生成链接寄给 TA，对方通过链接注册即可与你结成纸约。"
                 allowGuest
                 guestLabel="先不注册，游客身份留个名字体验 →"
                 onSuccess={() => {
