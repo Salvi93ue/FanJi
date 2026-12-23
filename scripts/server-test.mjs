@@ -372,19 +372,19 @@ test('凡几 v5 服务端全链路集成测试（SQLite / Auth / 零知识信箱
   })
 })
 
-test('用户名注册、可选邮箱绑定与密码重置', async (t) => {
+test('用户名注册、可选邮箱绑定、密码重置和隔离的管理员会话', async (t) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fanji-email-test-'))
   const mailbox = new Map()
   let deliveryFails = false
-  const ownerEmail = 'owner@example.com'
+  const adminEmail = 'owner@example.com'
   const password = 'password123'
   const legacyDb = openFanjiDb(dataDir)
-  const seed = await legacyDb.register({ username: 'owner_old', email: ownerEmail, password })
+  const seed = await legacyDb.register({ username: 'owner_old', email: adminEmail, password })
   assert.equal(seed.status, 200)
   legacyDb.close()
   const app = createFanjiServer({
     dataDir, makeCaptchaCode: () => 'ABCD',
-    env: { FANJI_SMTP_USER: 'sender@example.com', FANJI_SMTP_PASS: 'mock-only' },
+    env: { FANJI_SMTP_USER: 'sender@example.com', FANJI_SMTP_PASS: 'mock-only', FANJI_ADMIN_USER_ID: seed.user.id, FANJI_ADMIN_EMAIL: adminEmail },
     registrationMailTransport: async ({ to, mime }) => {
       const encoded = mime.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n--')[0]
       const text = Buffer.from(encoded, 'base64').toString('utf8')
@@ -415,29 +415,68 @@ test('用户名注册、可选邮箱绑定与密码重置', async (t) => {
   assert.equal((await withCaptcha('register', { username: 'NEW_USER', password })).status, 409)
   assert.equal((await post('login', { account: 'NEW_USER', password })).status, 200)
 
+  const adminLogin = (secret) => withCaptcha('admin-session', { email: adminEmail, password: secret })
+  assert.equal((await adminLogin(password)).status, 401)
+  assert.equal((await call('admin-session', 'GET', undefined, registered.json.token)).status, 401)
   const ownerLogin = await post('login', { account: 'owner_old', password })
   assert.equal(ownerLogin.status, 200)
   const ownerToken = ownerLogin.json.token
 
-  const request = await withCaptcha('password-reset-code', { username: 'owner_old', email: ownerEmail })
+  const request = await withCaptcha('password-reset-code', { username: 'owner_old', email: adminEmail })
   assert.deepEqual(request.json, { ok: true })
   assert.equal(mailbox.size, 0)
 
-  const bind = await withCaptcha('email-bind-code', { email: ownerEmail, password }, ownerToken)
+  const bind = await withCaptcha('email-bind-code', { email: adminEmail, password }, ownerToken)
   assert.deepEqual(bind.json, { ok: true })
-  const bindCode = mailbox.get(ownerEmail)
+  const bindCode = mailbox.get(adminEmail)
   assert.match(bindCode, /^\d{6}$/)
-  assert.equal((await post('email-bind', { email: ownerEmail, password, code: bindCode }, ownerToken)).status, 200)
+  assert.equal((await post('email-bind', { email: adminEmail, password, code: bindCode }, ownerToken)).status, 200)
   assert.equal((await call('me', 'GET', undefined, ownerToken)).json.user.emailVerified, true)
 
-  await withCaptcha('password-reset-code', { username: 'OWNER_OLD', email: ownerEmail })
-  const resetCode = mailbox.get(ownerEmail)
-  const reset = { username: 'owner_old', email: ownerEmail, code: resetCode, password: 'new-password456' }
+  const admin = await adminLogin(password)
+  assert.equal(admin.status, 200)
+  assert.equal((await call('admin-session', 'GET', undefined, admin.json.token)).status, 200)
+  assert.equal((await call('me', 'GET', undefined, admin.json.token)).status, 401)
+
+  const adminRequest = (endpoint, { method = 'GET', body, token = admin.json.token } = {}) =>
+    reqJson(base, `/api/admin/${endpoint}`, { method, body, headers: headers(token) })
+  const fb = app.db.createFeedback({ category: 'suggestion', content: '隔离库中的反馈正文', contact: 'private@example.com', images: [], ip: 'local-test' })
+  assert.equal(fb.status, 200)
+  assert.equal((await adminRequest('feedback', { token: '' })).status, 401)
+  assert.equal((await adminRequest('users', { token: ownerToken })).status, 401)
+  assert.equal((await adminRequest(`feedback/${fb.id}/status`, { method: 'PATCH', body: { processed: true }, token: registered.json.token })).status, 401)
+  const users = await adminRequest('users')
+  assert.equal(users.status, 200)
+  assert.deepEqual(Object.keys(users.json.rows[0]).sort(), ['createdAt', 'emailVerified', 'hasEmail', 'hasPhone', 'id', 'username'])
+  assert.equal(users.text.includes(adminEmail), false)
+  assert.equal((await adminRequest('users?page=0')).status, 400)
+  assert.deepEqual((await adminRequest('users?page=2')).json.rows, [])
+  const readFeedback = async () => (await adminRequest('feedback')).json.rows.find(record => record.id === fb.id)
+  const statusPath = `feedback/${fb.id}/status`
+  assert.deepEqual(Object.keys(await readFeedback()).sort(), ['category', 'content', 'createdAt', 'emailed', 'id', 'processedAt'])
+  assert.equal((await readFeedback()).processedAt, null)
+  assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: true, content: '不允许修改' } })).status, 400)
+  assert.equal((await adminRequest(statusPath, { method: 'DELETE' })).status, 404)
+  assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: true } })).status, 200)
+  const processed = await readFeedback()
+  assert.ok(processed.processedAt > 0)
+  assert.equal(processed.content, '隔离库中的反馈正文')
+  assert.equal(processed.emailed, false)
+  assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: false } })).status, 200)
+  assert.equal((await readFeedback()).processedAt, null)
+
+  await withCaptcha('password-reset-code', { username: 'OWNER_OLD', email: adminEmail })
+  const resetCode = mailbox.get(adminEmail)
+  const reset = { username: 'owner_old', email: adminEmail, code: resetCode, password: 'new-password456' }
   assert.equal((await post('password-reset', reset)).status, 200)
   assert.equal((await post('password-reset', reset)).status, 400)
   assert.equal((await call('me', 'GET', undefined, ownerToken)).status, 401)
+  assert.equal((await call('admin-session', 'GET', undefined, admin.json.token)).status, 401)
+  assert.equal((await adminRequest('feedback')).status, 401)
   assert.equal((await post('login', { account: 'owner_old', password })).status, 401)
-  assert.equal((await post('login', { account: 'owner_old', password: reset.password })).status, 200)
+  const newAdmin = await adminLogin(reset.password)
+  assert.equal(newAdmin.status, 200)
+  assert.equal((await call('admin-session', 'DELETE', undefined, newAdmin.json.token)).status, 200)
 
   deliveryFails = true
   const failedAccount = 'failed@example.com'

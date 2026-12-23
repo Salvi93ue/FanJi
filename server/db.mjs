@@ -164,6 +164,8 @@ export function openFanjiDb(dataDir) {
   if (!userCols.has('email')) db.exec('ALTER TABLE users ADD COLUMN email TEXT')
   if (!userCols.has('phone')) db.exec('ALTER TABLE users ADD COLUMN phone TEXT')
   if (!userCols.has('email_verified_at')) db.exec('ALTER TABLE users ADD COLUMN email_verified_at INTEGER')
+  const feedbackCols = new Set(db.prepare('PRAGMA table_info(feedbacks)').all().map(c => c.name))
+  if (!feedbackCols.has('processed_at')) db.exec('ALTER TABLE feedbacks ADD COLUMN processed_at INTEGER')
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL;
@@ -265,6 +267,17 @@ export function openFanjiDb(dataDir) {
     insFeedback: db.prepare('INSERT INTO feedbacks (id, category, content, contact, author_name, images_json, user_id, ip_hash, emailed, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)'),
     markFeedbackEmailed: db.prepare('UPDATE feedbacks SET emailed = 1 WHERE id = ?'),
     countFeedbacks: db.prepare('SELECT COUNT(*) AS n FROM feedbacks'),
+    countUsers: db.prepare('SELECT COUNT(*) AS n FROM users'),
+    listAdminUsers: db.prepare(`
+      SELECT id, username, COALESCE(email, '') <> '' AS hasEmail, email_verified_at IS NOT NULL AS emailVerified,
+        COALESCE(phone, '') <> '' AS hasPhone, created_at AS createdAt
+      FROM users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
+    `),
+    listAdminFeedback: db.prepare(`
+      SELECT id, category, content, emailed, created_at AS createdAt, processed_at AS processedAt
+      FROM feedbacks ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
+    `),
+    setFeedbackProcessed: db.prepare('UPDATE feedbacks SET processed_at = CASE WHEN ? IS NULL THEN NULL ELSE COALESCE(processed_at, ?) END WHERE id = ?'),
   }
 
   return {
@@ -310,17 +323,19 @@ export function openFanjiDb(dataDir) {
       }
     },
 
-    async login({ account, username, password, deviceLabel = 'web' }) {
+    async login({ account, username, password, deviceLabel = 'web' }, admin = null) {
       const key = String(account || username || '').trim()
       if (!key) return { error: '请输入手机号、邮箱或账号', status: 400 }
-      const row = st.getUserByLogin.get(key, key.toLowerCase(), key)
+      const candidate = admin ? st.getUserAuth.get(admin.id) : st.getUserByLogin.get(key, key.toLowerCase(), key)
+      const row = admin && (key.toLowerCase() !== admin.email || candidate?.email !== admin.email || !candidate?.email_verified_at) ? null : candidate
       if (!row || !(await verifyPassword(password, row.pass_hash))) {
         return { error: '账号或密码不对', status: 401 }
       }
       const now = Date.now()
       const token = crypto.randomBytes(32).toString('base64url')
       if (st.getUserAuth.get(row.id)?.pass_hash !== row.pass_hash) return { error: '账号或密码不对', status: 401 }
-      st.insSession.run(sha256Hex(token), row.id, String(deviceLabel).slice(0, 40), now + SESSION_TTL_MS, now)
+      const label = admin ? 'admin' : String(deviceLabel).slice(0, 40) === 'admin' ? 'web' : String(deviceLabel).slice(0, 40)
+      st.insSession.run(sha256Hex(token), row.id, label, now + (admin ? 30 * 60e3 : SESSION_TTL_MS), now)
       return {
         status: 200,
         user: { id: row.id, username: row.username, displayName: row.display_name, email: row.email || null, phone: row.phone || null, createdAt: row.created_at },
@@ -328,19 +343,20 @@ export function openFanjiDb(dataDir) {
       }
     },
 
-    authFromHeader(authHeader) {
+    authFromHeader(authHeader, adminOnly = false) {
       if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) return null
       const token = authHeader.slice(7).trim()
       if (token.length < 20) return null
       const th = sha256Hex(token)
       const row = st.getSession.get(th)
       if (!row) return null
+      if ((row.device_label === 'admin') !== adminOnly) return null
       const now = Date.now()
       if (row.expires_at < now) {
         st.delSession.run(th)
         return null
       }
-      if (row.expires_at - now < SESSION_TTL_MS * 0.5) {
+      if (!adminOnly && row.expires_at - now < SESSION_TTL_MS * 0.5) {
         st.touchSession.run(now + SESSION_TTL_MS, th)
       }
       return {
@@ -559,6 +575,24 @@ export function openFanjiDb(dataDir) {
 
     markFeedbackEmailed(id) {
       st.markFeedbackEmailed.run(id)
+    },
+
+    adminPage(kind, page, size) {
+      const offset = (page - 1) * size
+      if (kind === 'users') {
+        const rows = st.listAdminUsers.all(size, offset).map(row => ({ ...row,
+          username: row.username.includes('@') ? '（邮箱账号）' : /^\d{11}$/.test(row.username) ? '（旧手机号账号）' : row.username,
+          hasEmail: !!row.hasEmail, emailVerified: !!row.emailVerified, hasPhone: !!row.hasPhone,
+        }))
+        return { rows, total: st.countUsers.get().n, page, size }
+      }
+      const rows = st.listAdminFeedback.all(size, offset).map(row => ({ ...row, emailed: row.emailed === 1 }))
+      return { rows, total: st.countFeedbacks.get().n, page, size }
+    },
+
+    setFeedbackProcessed(id, processed) {
+      const at = processed ? Date.now() : null
+      return st.setFeedbackProcessed.run(at, at, id).changes === 1
     },
 
     // ---- 过期清理 ----

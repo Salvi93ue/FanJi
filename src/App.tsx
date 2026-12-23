@@ -16,6 +16,7 @@ import { Help, AUTHOR_EMAIL } from './ui/Help'
 import { AuthModal } from './ui/AuthModal'
 import { FeedbackModal } from './ui/FeedbackModal'
 import { EmailAccess } from './ui/EmailAccess'
+import { AdminLogin } from './ui/AdminLogin'
 import { refreshDemo, ensureDemo } from './demo'
 import './drawing.css'
 import './upgrade.css'
@@ -360,6 +361,7 @@ export default function App() {
     }
   }, [])
 
+  if (route === '/admin/login') return <AdminLogin />
   const seg = route.split('/').filter(Boolean)
   let page: ReactNode
   if (seg[0] === 'p' && seg[1]) page = <PactPage id={seg[1]} tab={seg[2] || 'cabinet'} focus={seg[3]} />

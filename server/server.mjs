@@ -82,6 +82,7 @@ export function createFanjiServer(opts = {}) {
   const ai = createAiProxy({ db, env })
   const mailer = createFeedbackMailer(env)
   const registrationMailer = createRegistrationMailer(env, opts.registrationMailTransport)
+  const adminAccount = { id: String(env.FANJI_ADMIN_USER_ID || '').trim(), email: registrationEmail(env.FANJI_ADMIN_EMAIL) }
 
   // 限流器（内存窗口，支持测试注入/重置）
   const hits = new Map()
@@ -184,8 +185,43 @@ export function createFanjiServer(opts = {}) {
           return send(res, 200, { ok: true, v: 5, t: Date.now(), ai: ai.status() })
         }
 
+        if (parts[1] === 'admin') {
+          const admin = db.authFromHeader(req.headers.authorization, true)
+          if (!adminAccount.id || !adminAccount.email || !admin || !admin.emailVerified || admin.id !== adminAccount.id || admin.email !== adminAccount.email) {
+            return send(res, 401, { error: '管理员会话无效，请重新登录' })
+          }
+          const kind = parts[2]
+          if (parts.length === 3 && (kind === 'users' || kind === 'feedback') && req.method === 'GET') {
+            const page = Number(url.searchParams.get('page') || '1')
+            if (!Number.isInteger(page) || page < 1 || page > 100000) return send(res, 400, { error: '页码无效' })
+            return send(res, 200, db.adminPage(kind, page, 20))
+          }
+          if (kind === 'feedback' && parts.length === 5 && parts[4] === 'status' && okId(parts[3]) && req.method === 'PATCH') {
+            const b = await readBody(req, 2048)
+            if (typeof b?.processed !== 'boolean' || Object.keys(b).length !== 1) return send(res, 400, { error: '只允许更新处理状态' })
+            return db.setFeedbackProcessed(parts[3], b.processed) ? send(res, 200, { ok: true }) : send(res, 404, { error: '未找到这条反馈' })
+          }
+          return send(res, 404, { error: '不支持此管理操作' })
+        }
+
         // ---- 认证：验证码 / 注册 / 登录 / 登出 / 个人信息 ----
         if (parts[1] === 'auth') {
+          if (parts[2] === 'admin-session' && parts.length === 3) {
+            if (!adminAccount.id || !adminAccount.email) return send(res, 404, { error: '管理员入口尚未启用' })
+            if (req.method === 'POST') {
+              if (!limit('admin-login:' + ip, 8, 10 * 60e3) || !limit('admin-login-total', 50, 10 * 60e3)) return send(res, 429, { error: '尝试过于频繁，请稍后再试' })
+              const b = await readBody(req, 8e3)
+              if (!consumeCaptcha(b?.captchaId, b?.captchaCode)) return send(res, 400, { error: '图形验证码不正确或已过期' })
+              if (typeof b.password !== 'string' || b.password.length > 128) return send(res, 401, { error: '管理员账号或密码不正确' })
+              const r = await db.login({ account: registrationEmail(b.email), password: b.password }, adminAccount)
+              return r.error ? send(res, 401, { error: '管理员账号或密码不正确' }) : send(res, 200, { ok: true, token: r.token })
+            }
+            const admin = db.authFromHeader(req.headers.authorization, true)
+            if (!admin || !admin.emailVerified || admin.id !== adminAccount.id || admin.email !== adminAccount.email) return send(res, 401, { error: '管理员会话无效，请重新登录' })
+            if (req.method === 'DELETE') db.logout(admin.tokenHash)
+            else if (req.method !== 'GET') return send(res, 405, { error: '不支持此请求' })
+            return send(res, 200, { ok: true })
+          }
           if (parts[2] === 'captcha' && req.method === 'GET') {
             if (!limit('cap:' + ip, 60, 60e3)) return send(res, 429, { error: '获取验证码太快了，请稍候' })
             return send(res, 200, createCaptcha())
