@@ -4,6 +4,7 @@ import type { Ent, World } from './world'
 import { has, any, isAnimal, isGuarded, isLamp, areBonded } from './world'
 import { LEX } from './lexicon'
 import { EXTRA_RULES } from './rulesExtra'
+import { ECO_RULES } from './rulesEco'
 
 export interface Rule {
   id: string
@@ -219,6 +220,7 @@ export const RULES: Rule[] = [
       if (b.note) { a.bubble = { text: '舔舔', t: 2 }; w.ev('eco.taste', [a, b], `${nm(a)}凑过去闻了闻${nm(b)}，舔了一口，舍不得吃`, { emoji: '😋' }); return }
       const sleepy = has(a, 'bear') || has(a, 'big') && w.rnd() < 0.4
       b.age = b.life + 1
+      w.recordGone(b, 'eaten', `${nm(b)}被${nm(a)}一口吃掉了`, '🍽️', nm(a))
       w.ev('eco.eat', [a, b], `${nm(a)}吃掉了${nm(b)}`, { from: b, emoji: '😋' })
       if (sleepy) { a.s.asleep = true; a.bubble = { text: 'Zzz', t: 3 }; w.ev('eco.food_coma', [a], `${nm(a)}吃饱了，倒头就睡，打起了呼噜`, { emoji: '💤' }); w.emit('sound', a.x, a.y - a.r, 0, 0, 1.6, a, undefined, { r: 0, hits: new Set() }) } } },
   { id: 'eco.ant_line', name: '蚂蚁搬家', hint: '蚂蚁 ＋ 甜的', cd: 60, a: T('ant'), b: T('sweet', 'honey'),
@@ -228,6 +230,7 @@ export const RULES: Rule[] = [
     run: (a, b, w) => { if (!a.c.eats.some(x => has(b, x)) || a.s.full > 0.6) return false
       if (isGuarded(b, w) || SAFE(b, w) || SAFE(a, w) || b.c.size > a.c.size) { b.s.scared = 1; b.tx = b.x + (b.x > a.x ? 260 : -260); a.tx = b.tx; w.ev('eco.chase', [a, b], `${nm(a)}追着${nm(b)}跑了一圈，谁也没抓到谁`, { emoji: '🏃' }); return }
       b.inside = a.id; b.insideT = 20 + w.rnd() * 25; a.s.full = 1; a.c = { ...a.c }; a.bubble = { text: '嗝', t: 2 }
+      w.recordGone(b, 'swallowed', `${nm(b)}被${nm(a)}吞进肚子里打盹（稍后会吐出来）`, '🫢', nm(a))
       w.ev('eco.swallow', [a, b], `${nm(a)}一口把${nm(b)}吞进了肚子里，${nm(b)}在里面睡着了`, { emoji: '🫢' }) } },
   { id: 'eco.cat_fish', name: '猫盯鱼', hint: '猫 ＋ 鱼', cd: 60, a: T('cat'), b: T('fish'),
     run: (a, b, w) => { a.bubble = { text: '…', t: 3 }; a.s.mood += 0.2; w.ev('eco.cat_fish', [a, b], `${nm(a)}蹲在岸边，盯着${nm(b)}看了好久`, { emoji: '🐱' }) } },
@@ -704,6 +707,7 @@ export const RULES: Rule[] = [
       w.ev('new.scarf_wrap', [a, b], `${nm(b)}裹上了软绵绵的${nm(a)}，风再大也不怕冷了`, { from: a, emoji: '🧣' })
     } },
 
+  ...ECO_RULES,
   ...EXTRA_RULES,
 
   { id: 'soc.curious', name: '打量', hint: '动物 ＋ 任何东西', cd: 200, a: ANIMAL, b: (e) => !isAnimal(e) && !e.scenery && !has(e, 'cloud'),
