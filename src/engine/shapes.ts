@@ -2,6 +2,7 @@
 // 每个身体由若干多边形组成，渲染时把每个多边形拆成“扇形三角面”，按朝向打光，看起来就是折出来的纸。
 // 坐标：脚底在 y=0，向上为负，身体大约 80 宽。
 import type { Look } from './types'
+import { EXTRA_SHAPES } from './shapesExtra'
 
 export type Role = 'm' | 'a' | 'd' | 'l' | 'w' | 'k' | 'o' | 'y' | 'r' | 'g' | 'b' | 'sky' | 'pink' | 'gray' | 'glow'
 export interface Poly { role: Role; pts: number[]; part?: 'wing' | 'tail' | 'leg' | 'leg2' | 'head' | 'spin' | 'flame' | 'eye' | 'canopy'; flat?: boolean; pivot?: [number, number] }
@@ -268,6 +269,7 @@ const SH: Record<string, (l: Look, stage: number, open: boolean) => Poly[]> = {
   cap: () => [P('m', [-20, -18, 0, -26, 20, -18, 0, -10]), P('d', rect(-8, -14, 16, 10)), P('y', [12, -18, 14, -6, 10, -6], 'tail', { pivot: [12, -18] })],
   person: () => [P('m', [-4, -14, -6, 0], 'leg', { flat: true }), P('m', [4, -14, 6, 0], 'leg2', { flat: true }), P('a', [-14, -14, 0, -42, 14, -14]), P('m', circ(0, -48, 10, 8), 'head'), P('k', [-10, -52, 0, -60, 10, -52, 10, -48, 0, -54, -10, -48], 'head'), eye(-3, -48, 1.6), eye(4, -48, 1.6)],
   blob: () => [P('m', [-18, 0, -22, -16, -8, -30, 10, -28, 22, -14, 16, 0]), P('d', [-8, -30, 10, -28, 0, -14]), P('l', [-22, -16, -8, -30, 0, -14]), eye(-4, -16), eye(6, -16)],
+  ...EXTRA_SHAPES,
 }
 
 export const BODIES = Object.keys(SH)
