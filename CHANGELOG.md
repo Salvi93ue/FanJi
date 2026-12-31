@@ -17,6 +17,29 @@
 
 ## 2026-12-31 · 狂想创新、大模型接入与体验运维升级（独立提交）
 
+### 30. 新增「生态瓶 · 去向录」：记录生灵消失原因并支持一键再折回来
+- **提交**：`5d71401` — `feat(garden): add terrarium GoneRecord log and UI modal with 1-click refold`
+- **变更内容**：
+  - `src/engine/world.ts` 新增 `GoneRecord` 与 `world.gone`（支持持久化），自动记录纸庭里被吃掉、暂居肚子、晒化、烧成灰、沉水、蜕变或离开的生灵去向与原因。
+  - `src/ui/GardenView.tsx` 左上角新增「🌿 去向录」入口，打开后可按「全部 / 食物链 / 自然演变」筛选查看，并支持一键「再折一只」将同款生灵放回纸庭（真实纸笺始终受保护不会被吃掉或融化）。
+- **涉及文件**：`src/engine/world.ts`、`src/ui/GardenView.tsx`
+- **单点回退**：`git revert 5d71401`
+
+### 29. 重写高浓度独立热梗台词 & 新增 23 条纸庭生态瓶食物链/自然规则
+- **提交**：`6018cba` — `feat(rules): rewrite meme gags without filler and add 23 ecosystem food-chain rules`
+- **变更内容**：
+  - 重写 `src/engine/rulesExtra.ts`，删去泛泛的「梦幻联动」模板，为奶龙/奶蛙、胆子肥嘟嘟、蒜鸟、丝瓜汤、牛来、电子木鱼、高雅人士、疯狂星期四、哈基米、吗喽、鼠鼠、乌萨奇、露比、线条小狗、猪猪侠等定制各自独立笑点与反应动作。
+  - 新增 `src/engine/rulesEco.ts`（23 条真实生态瓶规则）：狼虎狮追羊鹿兔、狐狸偷鸡、苍鹰俯冲、猫捉老鼠、大鱼吃小鱼、夜枭巡猎、青蛙捕虫、蛛网伏击、刺猬蜷球扎嘴、乌龟缩壳、蜜蜂反蜇偷蜜熊、大象重踏退猛兽、母鸡护雏啄跑狐狸、松鼠上树避险、双猫炸毛对峙、草食啃草、蜂蝶授粉结果、蚯蚓松土催花、落叶化春泥、雨后冒蘑菇、候鸟结伴、雪天抱团取暖。
+- **涉及文件**：`src/engine/rulesExtra.ts`、`src/engine/rulesEco.ts`、`src/engine/rules.ts`
+- **单点回退**：`git revert 6018cba`
+
+### 28. 修复树、房子、灯笼等固定静物左右摇摆问题
+- **提交**：`241e380` — `fix(render): stop trees, houses, lanterns and static scenery from rocking side-to-side`
+- **变更内容**：
+  - 取消 `render.ts` 中 `canopy` 树冠左右偏移、`drawCutout` 对 `static` 静物的周期倾斜、秋灯夜市灯笼串晃动、竹林与红梅摆动，以及静物被轻戳时的倾斜，让树、房子、灯笼等固定布景稳稳扎根。
+- **涉及文件**：`src/engine/render.ts`
+- **单点回退**：`git revert 241e380`
+
 ### 27. 新增 107 条热梗/美食/国风/治愈系接触反应规则（总计 359 条）
 - **提交**：`b68a12f` — `feat(rules): add 107 meme, foodie, guofeng and cozy contact rules (359 total)`
 - **变更内容**：
