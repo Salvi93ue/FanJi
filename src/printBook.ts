@@ -51,7 +51,7 @@ const FOLDABLE_TEMPLATES: Record<string, { name: string; steps: string[]; svg: s
       <polyline points="100,250 300,450 500,250" fill="none" stroke="#B5493A" stroke-width="1.6"/>`,
   },
   gift: {
-    name: '方形小信匣（三等分折盒）',
+    name: '方形小信匣（枡形三等分折盒）',
     steps: ['沿外框剪下正方形宣纸', '按红赭实线与青色虚线折出九宫格压痕', '四边竖起、四角斜折扣入，即成一只桌面小纸匣'],
     svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
       <rect x="200" y="150" width="200" height="200" fill="none" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="7 5"/>
@@ -64,6 +64,141 @@ const FOLDABLE_TEMPLATES: Record<string, { name: string; steps: string[]; svg: s
       <line x1="100" y1="450" x2="200" y2="350" stroke="#B5493A" stroke-width="1.6"/>
       <line x1="500" y1="450" x2="400" y2="350" stroke="#B5493A" stroke-width="1.6"/>`,
   },
+  butterfly: {
+    name: '翩跹折纸蝴蝶（水雷基本型）',
+    steps: ['沿外框剪下正方形宣纸，按米字折痕收拢成双三角形水雷胚', '将表层左右两底角沿斜线向上折至顶角', '翻面把后顶角向上拉过顶边微扣，再轻捏中脊即可展翅'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="100" y1="50" x2="500" y2="450" stroke="#3E6B6E" stroke-width="1.7" stroke-dasharray="7 5"/>
+      <line x1="500" y1="50" x2="100" y2="450" stroke="#3E6B6E" stroke-width="1.7" stroke-dasharray="7 5"/>
+      <line x1="300" y1="50" x2="300" y2="450" stroke="#B5493A" stroke-width="1.7"/>
+      <line x1="100" y1="250" x2="500" y2="250" stroke="#B5493A" stroke-width="1.7"/>
+      <polyline points="100,250 300,120 500,250" fill="none" stroke="#B5493A" stroke-width="1.3" stroke-dasharray="4 4"/>`,
+  },
+  frog: {
+    name: '弹跳小青蛙（长方纸弹簧折）',
+    steps: ['剪下长方形纸，上半部分按对角交叉折痕压成双三角形蛙背', '左右下缘向中线折窄成蛙身，再翻出前后四条小腿', '尾部按红赭实线与青色虚线做 Z 字弹簧折，轻按蛙背即可弹跳'],
+    svg: `<rect x="140" y="40" width="320" height="420" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="140" y1="40" x2="460" y2="360" stroke="#3E6B6E" stroke-width="1.6" stroke-dasharray="7 5"/>
+      <line x1="460" y1="40" x2="140" y2="360" stroke="#3E6B6E" stroke-width="1.6" stroke-dasharray="7 5"/>
+      <line x1="300" y1="40" x2="300" y2="460" stroke="#3E6B6E" stroke-width="1.5" stroke-dasharray="7 5"/>
+      <line x1="140" y1="200" x2="460" y2="200" stroke="#B5493A" stroke-width="1.7"/>
+      <line x1="140" y1="360" x2="460" y2="360" stroke="#B5493A" stroke-width="1.8"/>
+      <line x1="140" y1="410" x2="460" y2="410" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="6 4"/>`,
+  },
+  tulip: {
+    name: '唯美郁金香（三瓣花苞折）',
+    steps: ['剪下正方形宣纸，沿对角青色虚线折成大三角形', '左右两底角沿两侧斜线向上翻折成花瓣弧度', '把底角微微向背面山折收齐，即成一朵立挺郁金香'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="100" y1="450" x2="500" y2="50" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="8 5"/>
+      <line x1="100" y1="50" x2="500" y2="450" stroke="#3E6B6E" stroke-width="1.3" stroke-dasharray="4 4"/>
+      <polyline points="200,350 300,120 400,350" fill="none" stroke="#B5493A" stroke-width="1.7"/>`,
+  },
+  lotus: {
+    name: '盛开纸莲花（双层坐垫基本型）',
+    steps: ['沿外框剪下正方形宣纸，四角依次向中心谷折一次形成小正方形', '再次将四角向中心谷折，然后翻面再把四角折向中心', '轻轻把底层四个三角花瓣依次翻出整理，即成重瓣纸莲花'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <polygon points="300,50 500,250 300,450 100,250" fill="none" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="7 5"/>
+      <rect x="200" y="150" width="200" height="200" fill="none" stroke="#B5493A" stroke-width="1.7"/>
+      <polygon points="300,150 400,250 300,350 200,250" fill="none" stroke="#3E6B6E" stroke-width="1.4" stroke-dasharray="5 5"/>`,
+  },
+  windmill: {
+    name: '旋转纸风车（风车基本型）',
+    steps: ['剪下正方形宣纸，先折出十字与米字基础折痕', '上下两边向中线折成双门，再把四个内角压平拉出四片风叶', '将两片对角风叶一上一下反向翻折，即成传统四叶纸风车'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="200" y1="50" x2="200" y2="450" stroke="#3E6B6E" stroke-width="1.6" stroke-dasharray="7 5"/>
+      <line x1="400" y1="50" x2="400" y2="450" stroke="#3E6B6E" stroke-width="1.6" stroke-dasharray="7 5"/>
+      <line x1="100" y1="150" x2="500" y2="150" stroke="#3E6B6E" stroke-width="1.6" stroke-dasharray="7 5"/>
+      <line x1="100" y1="350" x2="500" y2="350" stroke="#3E6B6E" stroke-width="1.6" stroke-dasharray="7 5"/>
+      <line x1="100" y1="50" x2="200" y2="150" stroke="#B5493A" stroke-width="1.7"/>
+      <line x1="500" y1="50" x2="400" y2="150" stroke="#B5493A" stroke-width="1.7"/>
+      <line x1="100" y1="450" x2="200" y2="350" stroke="#B5493A" stroke-width="1.7"/>
+      <line x1="500" y1="450" x2="400" y2="350" stroke="#B5493A" stroke-width="1.7"/>`,
+  },
+  fish: {
+    name: '游动小金鱼（鱼基本型）',
+    steps: ['剪下正方形宣纸，按风筝基本型先将两邻边折向对角中轴', '另一对邻边同样向中轴折齐并压出两侧小鱼鳍', '将尾部向上轻折分叉，画上眼睛即成游动小金鱼'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="100" y1="50" x2="500" y2="450" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="8 5"/>
+      <line x1="100" y1="50" x2="500" y2="215" stroke="#B5493A" stroke-width="1.6"/>
+      <line x1="100" y1="50" x2="265" y2="450" stroke="#B5493A" stroke-width="1.6"/>
+      <line x1="500" y1="450" x2="100" y2="285" stroke="#B5493A" stroke-width="1.6"/>
+      <line x1="500" y1="450" x2="335" y2="50" stroke="#B5493A" stroke-width="1.6"/>`,
+  },
+  whale: {
+    name: '喷水小鲸鱼（风筝基本型）',
+    steps: ['沿外框剪下正方形宣纸，按对角青色虚线对折再展开', '上下两邻边沿红赭斜线向中轴折成风筝形', '将尖尾向上弯折翘起、头部微向内收圆，即成可爱小鲸鱼'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="100" y1="250" x2="500" y2="250" stroke="#3E6B6E" stroke-width="1.6" stroke-dasharray="7 5"/>
+      <line x1="100" y1="50" x2="500" y2="450" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="8 5"/>
+      <line x1="100" y1="50" x2="500" y2="215" stroke="#B5493A" stroke-width="1.7"/>
+      <line x1="100" y1="50" x2="265" y2="450" stroke="#B5493A" stroke-width="1.7"/>`,
+  },
+  quad: {
+    name: '乖巧小猫 / 小狗 / 狐狸头（经典三折）',
+    steps: ['剪下正方形宣纸，沿对角虚线折成倒三角形', '左右两顶角沿红赭线向上折成尖耳（猫/狐狸）或向下折成垂耳（小狗）', '把底尖微微向上翻折做小鼻头，添两笔眼睛胡须即成'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="100" y1="50" x2="500" y2="450" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="8 5"/>
+      <line x1="220" y1="50" x2="100" y2="170" stroke="#B5493A" stroke-width="1.7"/>
+      <line x1="500" y1="330" x2="380" y2="450" stroke="#B5493A" stroke-width="1.7"/>
+      <line x1="420" y1="50" x2="500" y2="130" stroke="#3E6B6E" stroke-width="1.5" stroke-dasharray="5 4"/>`,
+  },
+  bird: {
+    name: '展翅和平鸽 / 振翅小鸟',
+    steps: ['剪下正方形宣纸，沿对角线折成大三角形并按中线压痕', '两翼沿红赭斜线向两侧翻折展翅', '前尖向内段折成鸟喙，尾端轻拉即成展翅小鸟'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="100" y1="450" x2="500" y2="50" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="8 5"/>
+      <line x1="100" y1="50" x2="500" y2="450" stroke="#B5493A" stroke-width="1.6"/>
+      <line x1="100" y1="250" x2="500" y2="250" stroke="#3E6B6E" stroke-width="1.4" stroke-dasharray="5 5"/>`,
+  },
+  house: {
+    name: '温馨小房子（橱柜基本型）',
+    steps: ['剪下正方形宣纸，左右对折后再将左右两边向中线折成双门', '将上半部左右两角撑开压平，自然形成坡顶屋檐', '在下方空白处写下寄语或画一扇亮灯小窗'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="200" y1="50" x2="200" y2="450" stroke="#3E6B6E" stroke-width="1.7" stroke-dasharray="7 5"/>
+      <line x1="300" y1="50" x2="300" y2="450" stroke="#3E6B6E" stroke-width="1.4" stroke-dasharray="5 5"/>
+      <line x1="400" y1="50" x2="400" y2="450" stroke="#3E6B6E" stroke-width="1.7" stroke-dasharray="7 5"/>
+      <line x1="100" y1="250" x2="500" y2="250" stroke="#B5493A" stroke-width="1.7"/>
+      <polyline points="100,250 200,150 400,150 500,250" fill="none" stroke="#B5493A" stroke-width="1.7"/>`,
+  },
+  cup: {
+    name: '实用折纸小茶杯',
+    steps: ['剪下正方形纸，沿对角虚线折成大三角形', '左右两底角分别斜折至对边中点处相互锁定', '将顶部两层三角分别向前、向后翻折压平，撑开即成小茶杯'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="100" y1="450" x2="500" y2="50" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="8 5"/>
+      <line x1="100" y1="250" x2="300" y2="450" stroke="#B5493A" stroke-width="1.6"/>
+      <line x1="300" y1="50" x2="500" y2="250" stroke="#B5493A" stroke-width="1.6"/>`,
+  },
+  cap: {
+    name: '传统纸头盔 / 小纸帽',
+    steps: ['剪下正方形纸，沿对角折成大三角形', '左右两角折向底尖后再向上翻折成帽角', '底边表层向上折两道成帽檐，撑开即成小纸帽'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="100" y1="50" x2="500" y2="450" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="8 5"/>
+      <line x1="500" y1="50" x2="100" y2="450" stroke="#3E6B6E" stroke-width="1.4" stroke-dasharray="5 5"/>
+      <rect x="200" y="150" width="200" height="200" fill="none" stroke="#B5493A" stroke-width="1.5"/>`,
+  },
+  star5: {
+    name: '东南西北许愿星（坐垫基本型）',
+    steps: ['剪下正方形宣纸，四角全部向中心谷折一次', '翻面再次将四角向中心谷折，沿十字对折压松', '四指伸入背面小袋撑开，内侧可写上四个小心愿'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <polygon points="300,50 500,250 300,450 100,250" fill="none" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="7 5"/>
+      <line x1="300" y1="50" x2="300" y2="450" stroke="#B5493A" stroke-width="1.6"/>
+      <line x1="100" y1="250" x2="500" y2="250" stroke="#B5493A" stroke-width="1.6"/>`,
+  },
+  pine: {
+    name: '层次小松树（风琴三段叠折）',
+    steps: ['剪下正方形纸，先沿对角线折出中脊并左右向中轴折成尖塔', '沿三条横线做风琴式一山一谷段折，撑出三层松枝层次', '底部内折收成树干即可立在桌面'],
+    svg: `<rect x="100" y="50" width="400" height="400" fill="none" stroke="#2B2A28" stroke-width="2.4"/>
+      <line x1="300" y1="50" x2="300" y2="450" stroke="#3E6B6E" stroke-width="1.8" stroke-dasharray="7 5"/>
+      <line x1="100" y1="180" x2="500" y2="180" stroke="#B5493A" stroke-width="1.7"/>
+      <line x1="100" y1="270" x2="500" y2="270" stroke="#3E6B6E" stroke-width="1.6" stroke-dasharray="6 4"/>
+      <line x1="100" y1="360" x2="500" y2="360" stroke="#B5493A" stroke-width="1.7"/>`,
+  },
+}
+
+const TEMPLATE_ALIAS: Record<string, string> = {
+  flower: 'tulip', sunflower: 'lotus', dandelion: 'lotus', balloon: 'butterfly',
+  kite: 'whale', tree: 'pine', willow: 'pine', bamboo: 'pine', lantern: 'gift',
+  chest: 'gift', book: 'envelope',
 }
 
 function openPrintWindow(title: string, bodyHtml: string) {
@@ -145,7 +280,7 @@ export function openYearEndBookPrint(p: PactRec, allNotes: NoteRec[]): boolean {
 /** 为经典可折模具导出 300 DPI A4 实体折纸展开图（其余造型自动导出手工书签模板） */
 export function openOrigamiCraftPrint(note: NoteRec, peer: string): boolean {
   const c = compose(note.phrase)
-  const tpl = FOLDABLE_TEMPLATES[c.body]
+  const tpl = FOLDABLE_TEMPLATES[c.body] ?? FOLDABLE_TEMPLATES[TEMPLATE_ALIAS[c.body]]
   const d = new Date(note.created).toLocaleDateString('zh-CN')
   if (tpl) {
     const html = `<section class="sheet">
