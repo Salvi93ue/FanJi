@@ -17,6 +17,54 @@
 
 ## 2026-12-31 · 狂想创新、大模型接入与体验运维升级（独立提交）
 
+### 19. 加密云匣 12 词中文纸签助记词与到信无正文邮件轻提醒
+- **提交**：`6c3cf0d` — `feat(security): add 12-word Chinese mnemonic recovery and zero-knowledge letter email nudge`
+- **变更内容**：
+  - 新增 `src/mnemonic.ts`（128 古风双字词表 + 84-bit 真随机熵），设置页加密云匣支持一键生成「12 词中文纸签助记词」作为离线备用恢复钥匙。
+  - 数据库 `users` 表无损新增 `notify_mail` 列；已验证邮箱账号可勾选开启「到信无正文邮件轻提醒」，信箱收到新密文时每小时最多发 1 封不含任何正文与折物名的提醒邮件。
+- **涉及文件**：`src/mnemonic.ts`、`server/db.mjs`、`server/mailer.mjs`、`server/server.mjs`、`src/sync.ts`、`src/App.tsx`、`scripts/server-test.mjs`
+- **单点回退**：`git revert 6c3cf0d`
+
+### 18. 去年今日、美观版年末纪念册 PDF 与 300 DPI 可折模具 A4 打印展开图
+- **提交**：`054249d` — `feat(print): add constellation sky, On-This-Day flashback, year-end PDF book and A4 origami sheets`
+- **变更内容**：
+  - 新增 `src/printBook.ts`：支持导出宣纸排版的「年末纪念册 PDF」（含双城经纬度坐标与直线公里数扉页、往来纸笺、双盲诗合卷与邮印簿）。
+  - 仅针对真实可折的 6 种经典模具（信封、千纸鹤、小船、纸飞机、爱心、方形信匣）导出 300 DPI A4 实体折纸展开图（山折实线/谷折虚线/剪裁线/步骤），其余艺术造型自动导出可打印手工宣纸书签。
+  - 橱柜顶部新增「去年今日」旧信自动浮现；夜空补齐专属 7 星星座连线。
+- **涉及文件**：`src/printBook.ts`、`src/engine/render.ts`、`src/pages/Pact.tsx`、`src/ui/Letter.tsx`
+- **单点回退**：`git revert 054249d`
+
+### 17. 笺谱「邮印簿」双人邮票成就、纸庭宣纸画框精修与情绪告别折袋
+- **提交**：`93e6d49` — `feat(keepsake): add stamp-seal album, constellation sky, garden frame aesthetics and worry bag`
+- **变更内容**：
+  - 新增 `src/stamps.ts` 与笺谱「邮印簿」子页签，内置 12 枚可收集的东方纸艺邮票成就（解锁后可选作信封贴票）。
+  - 纸庭新增博物馆宣纸双细线画框装裱、柔影暗角与磨砂玻璃 HUD 胶囊质感精修；落笔页新增「情绪告别折袋」。
+- **涉及文件**：`src/stamps.ts`、`src/pages/Pact.tsx`、`src/v5.css`
+- **单点回退**：`git revert 93e6d49`
+
+### 16. 两地天光日弧（免定位城市时区与实时天气）、见面愿望折页与二十四节气暖笺
+- **提交**：`6c6f83c` — `feat(sky): add dual-city sunlight arc with Open-Meteo weather, meeting wishlist and solar-term notes`
+- **变更内容**：
+  - 新增 `src/sky.ts`：内置 25 座国内外主要城市坐标与时区（零 GPS 权限），绘制「一条日弧 · 两地天光」、计算两城直线公里数与共闲时段，并接入免费免密钥 Open-Meteo 实时天气（15 分钟缓存，离线静默降级）。
+  - 见面倒计时弹窗新增「见面愿望折页」（必做 / 有空做 / 日常小事三栏，E2EE 同步）；每逢二十四节气静默向橱柜投递一封本地节气暖笺。
+- **涉及文件**：`src/sky.ts`、`src/ui/PactStrip.tsx`
+- **单点回退**：`git revert 6c6f83c`
+
+### 15. 同题盲答 & 双盲诗、早安纸条玻璃瓶、可自主点开的暖手小物
+- **提交**：`01b10c7` — `feat(ritual): add Blind Q&A / Dual-Blind Poem, morning note jar and opt-in warm-hand gift`
+- **变更内容**：
+  - 纸约顶条新增统一「✦ 雅趣」入口与 `src/ui/RitualDrawer.tsx`：支持背对背「同题盲答 / 双盲诗」（双方交卷瞬间同时合卷揭晓）、3~30 张「早安纸条玻璃瓶」（每日摇出一只），以及长按蓄力送出的「未点开暖手小物」（对方不主动点开绝不烘干院内雨雪）。
+- **涉及文件**：`src/store.ts`、`src/sync.ts`、`src/ui/RitualDrawer.tsx`、`src/ui/PactStrip.tsx`
+- **单点回退**：`git revert 01b10c7`
+
+### 14. 情境拆封信（Open When）、不预告藏话日历、宣纸金箔刮刮暗签与自勾选心意兑换券
+- **提交**：`8e21ea4` — `feat(letter): add Open-When seals, hidden-date letters, gold-foil scratch and redeemable coupons`
+- **变更内容**：
+  - 落笔页新增可折叠「＋ 加点心意」收纳区，不展开时案头保持简洁留白。
+  - 支持火漆情境封条 + 可选暗号门禁、不预告藏话日历（到点前在橱柜完全隐藏）、Canvas `destination-out` 真实宣纸金箔刮刮暗签（`src/ui/ScratchFoil.tsx`），以及纯线下自勾选核销的心意兑换券（零真实消费，核销回执 E2EE 同步）。
+- **涉及文件**：`src/store.ts`、`src/sync.ts`、`src/ui/ScratchFoil.tsx`、`src/ui/Letter.tsx`、`src/pages/Pact.tsx`、`src/v5.css`
+- **单点回退**：`git revert 8e21ea4`
+
 ### 13. 湿纸晕墨水痕与昼夜动态定向纸影
 - **提交**：`172ecc3` — `feat(render): add wet-paper ink bloom stains and dynamic day-night directional shadows`
 - **变更内容**：
