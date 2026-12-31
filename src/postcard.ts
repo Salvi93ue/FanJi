@@ -1,5 +1,5 @@
 // 凡几 · 明信片：把一张纸笺 / 一眼纸庭做成可以保存、分享的图片
-import type { NoteRec } from './store'
+import type { NoteRec, PactRec } from './store'
 import { MOOD_CN } from './store'
 import { compose, PAPER } from './engine/compose'
 import { drawFold } from './engine/render'
@@ -148,6 +148,78 @@ export async function gardenPostcard(src: HTMLCanvasElement, title: string, line
   wrap(g, line, 90, iy + ih + 145, W - 520, 44, 2)
   stamp(g, W - 130, iy + ih + 110, '凡几纸')
   postmark(g, W - 330, iy + ih + 110, new Date().toLocaleDateString('zh-CN'))
+  return toBlob(c)
+}
+
+/** 月度 / 纪念日回忆长图：把纸约的往来纸笺、回折与双人合折汇成宣纸竖卷 */
+export async function memoryScrollPostcard(p: PactRec, allNotes: NoteRec[]): Promise<Blob> {
+  if (document.fonts?.ready) { try { await document.fonts.ready } catch {} }
+  const items = allNotes
+    .filter(n => n.status === 'opened' || n.status === 'released' || n.from === 'me')
+    .slice()
+    .sort((a, b) => b.created - a.created)
+    .slice(0, 6)
+  const W = 1000
+  const rowH = 190
+  const H = Math.max(760, 440 + items.length * rowH + 170)
+  const c = document.createElement('canvas'); c.width = W; c.height = H
+  const g = c.getContext('2d')!
+  paperBg(g, W, H, 40, 30, 95)
+
+  // 顶部标题与印章
+  g.fillStyle = '#2B3E42'; g.font = `700 44px ${SERIF}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'
+  g.fillText(p.kind === 'self' ? '写给未来的自己 · 回忆长卷' : `你与 ${p.peer} · 凡几回忆长卷`, 70, 115)
+  g.fillStyle = '#6B655B'; g.font = `24px ${FONT}`
+  g.fillText(`截至 ${new Date().toLocaleDateString('zh-CN')} · 共收存 ${allNotes.length} 张纸笺`, 70, 160)
+  stamp(g, W - 110, 115, '凡几志')
+
+  // 三枚统计卡
+  const replyCount = allNotes.filter(n => !!n.replyTo).length
+  const keepsakeCount = (p.keepsakes || []).length
+  const stats = [
+    ['互寄纸笺', `${allNotes.length} 封`],
+    ['两相回折', `${replyCount} 次`],
+    ['合折信物', `${keepsakeCount} 件`],
+  ]
+  stats.forEach(([label, val], i) => {
+    const sx = 70 + i * 294, sy = 200
+    g.fillStyle = 'rgba(255,253,248,0.82)'; g.strokeStyle = 'rgba(130,96,62,0.22)'; g.lineWidth = 1.5
+    g.fillRect(sx, sy, 272, 116); g.strokeRect(sx, sy, 272, 116)
+    g.fillStyle = '#B5493A'; g.font = `700 36px ${SERIF}`; g.textAlign = 'center'
+    g.fillText(val, sx + 136, sy + 62)
+    g.fillStyle = '#6B655B'; g.font = `22px ${FONT}`
+    g.fillText(label, sx + 136, sy + 98)
+  })
+
+  // 精选纸笺列表
+  g.textAlign = 'left'
+  g.fillStyle = '#2B3E42'; g.font = `600 28px ${SERIF}`
+  g.fillText('近期纸笺留影', 70, 380)
+  g.strokeStyle = 'rgba(130,96,62,0.25)'; g.lineWidth = 1.5
+  g.beginPath(); g.moveTo(70, 396); g.lineTo(W - 70, 396); g.stroke()
+
+  if (!items.length) {
+    g.fillStyle = '#8C8478'; g.font = `26px ${FONT}`
+    g.fillText('纸庭刚刚启程，寄出第一只折纸后，这里会记下你们的往来足迹。', 70, 470)
+  } else {
+    items.forEach((n, idx) => {
+      const y0 = 420 + idx * rowH
+      g.fillStyle = 'rgba(255,253,248,0.78)'; g.strokeStyle = 'rgba(130,96,62,0.16)'; g.lineWidth = 1.2
+      g.fillRect(70, y0, W - 140, rowH - 22); g.strokeRect(70, y0, W - 140, rowH - 22)
+      const concept = compose(n.phrase)
+      const pp = PAPER[n.paper] ?? PAPER.plain
+      drawFold(g, concept.body, concept.look, 155, y0 + 130, { t: 1, scale: 1.35, shadow: true, paper: [pp.h, pp.s, 95] })
+      const d = new Date(n.created)
+      const ds = `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`
+      g.fillStyle = '#6B655B'; g.font = `21px ${FONT}`; g.textAlign = 'left'
+      g.fillText(`${n.from === 'me' ? '我' : n.author} · 折成「${n.phrase}」 · ${ds}`, 250, y0 + 44)
+      g.fillStyle = '#2B2A28'; g.font = `26px ${FONT}`
+      wrap(g, n.text || '（一幅手绘小画）', 250, y0 + 88, W - 350, 38, 2)
+    })
+  }
+
+  g.fillStyle = '#B5493A'; g.font = `600 24px ${SERIF}`; g.textAlign = 'center'
+  g.fillText('凡几 FANJI · 想你一次，就折一只', W / 2, H - 62)
   return toBlob(c)
 }
 

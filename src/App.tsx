@@ -290,6 +290,9 @@ export default function App() {
   const [motion, setMotionState] = useState<Motion>(readMotion)
   const hasAccount = !!getAuthToken() && db.profile?.mode === 'account'
   const fbSeenKey = db.profile?.userId ? `fanji.fbSeenAt:${db.profile.userId}` : 'fanji.fbSeenAt'
+  const backupCountKey = db.profile?.userId ? `fanji.lastBackupCount:${db.profile.userId}` : 'fanji.lastBackupCount'
+  const lastBackupCount = (() => { try { return Number(localStorage.getItem(backupCountKey) || '0') } catch { return 0 } })()
+  const needsBackupHint = hasAccount && db.notes.length >= 3 && (db.notes.length - lastBackupCount >= 3)
 
   useEffect(() => {
     if (route === '/admin/login' || !hasAccount) { setFbUnread(false); return }
@@ -437,8 +440,8 @@ export default function App() {
             onClick={() => setSettings(true)}
             aria-haspopup="dialog"
             aria-label="设置"
-            title="设置"
-          >⚙{hasAccount && <i className="acct-dot" aria-hidden="true" />}</button>
+            title={needsBackupHint ? '有新的纸笺尚未上传加密云匣，点此打开设置' : '设置'}
+          >⚙{(hasAccount || needsBackupHint) && <i className="acct-dot" aria-hidden="true" />}</button>
         </div>
       </header>
       {page}
@@ -564,6 +567,10 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
     try {
       const r = await pushCloudBackup(passphrase.trim())
       setCloudMeta(r)
+      try {
+        const k = db.profile?.userId ? `fanji.lastBackupCount:${db.profile.userId}` : 'fanji.lastBackupCount'
+        localStorage.setItem(k, String(db.notes.length))
+      } catch {}
       setAuthNote({ ok: true, text: `已端到端加密上传（版本 v${r.revision}），服务端只存密文。` })
     } catch (e) {
       setAuthNote({ ok: false, text: e instanceof Error ? e.message : '云端上传失败' })

@@ -21,6 +21,8 @@ import { demoReply } from '../demo'
 import { sfx, MUSIC_BOX_NOTES, MUSIC_BOX_PRESETS } from '../sfx'
 import { go, toast, useStore } from '../App'
 import { PactStrip } from '../ui/PactStrip'
+import { PostcardModal } from '../ui/Postcard'
+import { memoryScrollPostcard } from '../postcard'
 import { todayPrompt, todayFortune, FORTUNES, MOOD_LINES, festivalToday, ymd, NUDGES } from '../prompts'
 import { drainQueue, nudgeCounts } from '../store'
 
@@ -1018,6 +1020,7 @@ function Book({ p }: { p: PactRec }) {
   const [sortAsc, setSortAsc] = useState(true)
   const [q, setQ] = useState('')
   const [favOnly, setFavOnly] = useState(false)
+  const [scrollCard, setScrollCard] = useState(false)
   const [polished, setPolished] = useState<Record<number, string>>({})
   const [polishingIdx, setPolishingIdx] = useState<number | null>(null)
   const w = getWorld(p.id, p.seed, p)
@@ -1057,6 +1060,7 @@ function Book({ p }: { p: PactRec }) {
       <div className="dj-book-bar">
         <input className="input grow" value={q} onChange={e => setQ(e.target.value)} placeholder="搜文字、折物，或日期：10月30 / 2026-10-30" maxLength={40} />
         <button type="button" className={'dj-btn' + (favOnly ? ' on' : '')} onClick={() => setFavOnly(v => !v)} aria-label="只看收藏">收藏</button>
+        <button type="button" className="dj-btn" onClick={() => setScrollCard(true)} title="把当前纸约的往来纸笺与合折信物导出为宣纸回忆长图">回忆长图</button>
       </div>
       <div className="subtabs">{[['recv', `已拆开的信 ${recv.length}`], ['sent', `送出的 ${sent.length}`], ['diary', '纸庭日记'], ['codex', '反应图鉴'], ['stats', '凡几']].map(([k, n]) => <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>)}</div>
       {sub === 'diary' && (w.diary.length === 0 ? <div className="paper empty">纸庭里还没发生过什么。</div> : (
@@ -1128,6 +1132,7 @@ function Book({ p }: { p: PactRec }) {
       {sub === 'stats' && <Stats all={all} p={p} />}
       {open && <Letter note={open} pact={p} review onClose={() => setOpen(null)} onRelease={() => { const id = open.id; setOpen(null); go(`/p/${p.id}/garden/${id}`) }} />}
       {lifeNote && <CreatureLifeModal note={lifeNote} pact={p} onClose={() => setLifeNote(null)} />}
+      {scrollCard && <PostcardModal make={() => memoryScrollPostcard(p, all)} name={`凡几回忆长卷-${p.peer}.png`} onClose={() => setScrollCard(false)} />}
     </div>
   )
 }

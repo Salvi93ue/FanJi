@@ -18,6 +18,23 @@ export function DrawingPad({ value, onChange, paper, className }: {
   const [strokes, setStrokes] = useState<DrawStroke[]>(() => value?.s ? value.s.map(s => ({ ...s, p: [...s.p], pr: s.pr ? [...s.pr] : undefined })) : [])
   const [undo, setUndo] = useState<DrawStroke[][]>([])
   const [redo, setRedo] = useState<DrawStroke[][]>([])
+  const [stickers, setStickers] = useState<{ id: string; s: DrawStroke[] }[]>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('fanji.stickers') || '[]')
+      return Array.isArray(raw) ? raw.filter(x => x && typeof x.id === 'string' && Array.isArray(x.s)) : []
+    } catch { return [] }
+  })
+  const saveSticker = () => {
+    if (!strokesRef.current.length) return
+    const next = [{ id: 'st_' + Date.now().toString(36), s: strokesRef.current.map(st => ({ ...st, p: [...st.p], pr: st.pr ? [...st.pr] : undefined })) }, ...stickers].slice(0, 12)
+    setStickers(next)
+    try { localStorage.setItem('fanji.stickers', JSON.stringify(next)) } catch {}
+  }
+  const removeSticker = (id: string) => {
+    const next = stickers.filter(x => x.id !== id)
+    setStickers(next)
+    try { localStorage.setItem('fanji.stickers', JSON.stringify(next)) } catch {}
+  }
   const [tool, setTool] = useState<Tool>('pen')
   const [color, setColor] = useState<string>(DRAW_COLORS[0])
   const [width, setWidth] = useState(9)
@@ -204,8 +221,32 @@ export function DrawingPad({ value, onChange, paper, className }: {
         ))}
         <button type="button" className="dj-btn" onClick={doUndo} disabled={!undo.length} aria-label="撤销">撤销</button>
         <button type="button" className="dj-btn" onClick={doRedo} disabled={!redo.length} aria-label="重做">重做</button>
+        <button type="button" className="dj-btn" onClick={saveSticker} disabled={!strokes.length} title="把当前手绘存成个人贴纸，下次写信一键复用">存贴纸</button>
         <button type="button" className="dj-btn" onClick={clearAll} disabled={!strokes.length} aria-label="清空画布">清空</button>
       </div>
+      {stickers.length > 0 && (
+        <div className="row" style={{ gap: '.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <span className="faint" style={{ fontSize: '.76rem' }}>我的贴纸：</span>
+          {stickers.map(st => (
+            <span key={st.id} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+              <button
+                type="button"
+                className="dj-btn"
+                style={{ padding: 2, width: 42, height: 32 }}
+                title="点此把贴纸盖到画布上"
+                onClick={() => apply(st.s.map(x => ({ ...x, p: [...x.p], pr: x.pr ? [...x.pr] : undefined })))}
+              >
+                <svg viewBox={`0 0 ${N} ${N}`} preserveAspectRatio="none" style={{ width: '100%', height: '100%', display: 'block' }}>
+                  {st.s.map((s, i) => strokePaths(s).map((p, j) => (
+                    <path key={i + '-' + j} d={p.d} stroke={s.c} strokeWidth={p.w * 1.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                  )))}
+                </svg>
+              </button>
+              <button type="button" className="btn ghost sm" style={{ padding: '0 4px', fontSize: '.7rem', minHeight: 'auto' }} aria-label="删除贴纸" onClick={() => removeSticker(st.id)}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
       <div
         ref={wrap}
         className="dj-pad"
