@@ -64,7 +64,7 @@ export function roleColor(role: Role, look: Look): HSL {
 export interface DrawOpts {
   t: number; fold?: number; face?: number; scale: number
   wet?: number; frozen?: number; scorch?: number; snowy?: number; tint?: number; glow?: number; ghost?: boolean; alpha?: number
-  moving?: boolean; flying?: boolean; stage?: number; open?: boolean; paper?: HSL; shadow?: boolean; night?: number; lit?: boolean; spin?: number
+  moving?: boolean; flying?: boolean; stage?: number; open?: boolean; paper?: HSL; shadow?: boolean; shadowSkew?: number; night?: number; lit?: boolean; spin?: number
   unlitLamp?: boolean; sx?: number; sy?: number; tilt?: number; gaze?: number
 }
 
@@ -90,10 +90,14 @@ export function drawFold(ctx: CanvasRenderingContext2D, body: string, look: Look
   const W = sh.x1 - sh.x0 || 1, H = sh.y1 - sh.y0 || 1
   const S = Math.max(W, H) * 1.02
   const paper = o.paper ?? [40, 30, 95]
-  // 阴影
+  // 动态定向纸影（随昼夜太阳/月光角度倾斜拉长）
   if (o.shadow !== false && fold > 0.8) {
-    ctx.fillStyle = 'rgba(40,30,20,0.13)'
-    ctx.beginPath(); ctx.ellipse(0, 1.5, W * 0.42, 3.2, 0, 0, Math.PI * 2); ctx.fill()
+    const sk = o.shadowSkew ?? 0
+    const len = 1 + Math.abs(sk) * 0.55
+    ctx.fillStyle = `rgba(40,30,20,${0.14 - (o.night ?? 0) * 0.05})`
+    ctx.beginPath()
+    ctx.ellipse(sk * W * 0.24, 1.8, W * 0.42 * len, 3.2 + Math.abs(sk) * 1.1, 0, 0, Math.PI * 2)
+    ctx.fill()
   }
   if (o.glow && o.glow > 0.05 && !o.unlitLamp) {
     ctx.shadowColor = `rgba(255,214,120,${0.78 * o.glow})`
@@ -548,8 +552,9 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, cam: Cam, vw:
     ctx.globalCompositeOperation = 'source-over'
   }
 
-  // 15. 雨天微雾
+  // 15. 雨天微雾与湿纸晕墨水痕
   if (rainy > 0.05) { ctx.fillStyle = `rgba(90,104,126,${0.12 * rainy})`; ctx.fillRect(0, 0, vw, vh) }
+  drawWetPaperStains(ctx, vw, vh, t, w.rainLevel, sid === 'onsen', night)
 
   // 16. 统一轻宣纸纹理（0.05~0.075 温润实体纸感，不发灰不糊画）
   const pat = paperPattern(ctx)
@@ -559,6 +564,41 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, cam: Cam, vw:
     ctx.globalAlpha = 0.62
     ctx.fillRect(0, 0, vw, vh)
     ctx.restore()
+  }
+}
+
+const wetStains: { u: number; v: number; maxR: number; born: number; life: number }[] = []
+let lastStainSpawn = 0
+
+function drawWetPaperStains(ctx: CanvasRenderingContext2D, vw: number, vh: number, t: number, rainLevel: number, isOnsen: boolean, night: number) {
+  const intensity = Math.max(rainLevel, isOnsen ? 0.24 : 0)
+  if (intensity > 0.12 && t - lastStainSpawn > (rainLevel > 0.35 ? 0.42 : 1.15) && wetStains.length < 18) {
+    lastStainSpawn = t
+    wetStains.push({
+      u: 0.08 + Math.random() * 0.84,
+      v: 0.14 + Math.random() * 0.72,
+      maxR: 18 + Math.random() * 34,
+      born: t,
+      life: 7 + Math.random() * 6,
+    })
+  }
+  for (let i = wetStains.length - 1; i >= 0; i--) {
+    const s = wetStains[i]
+    const age = t - s.born
+    if (age >= s.life || age < 0) { wetStains.splice(i, 1); continue }
+    const grow = clamp(age / 1.4)
+    const fade = age < s.life * 0.55 ? 1 : 1 - (age - s.life * 0.55) / (s.life * 0.45)
+    const r = s.maxR * (0.35 + 0.65 * ease(grow))
+    const px = s.u * vw, py = s.v * vh
+    const alpha = fade * (0.085 - night * 0.025)
+    if (alpha <= 0.002) continue
+    const rg = ctx.createRadialGradient(px, py, r * 0.15, px, py, r)
+    rg.addColorStop(0, `rgba(62,92,108,${alpha * 0.45})`)
+    rg.addColorStop(0.76, `rgba(62,92,108,${alpha * 0.85})`)
+    rg.addColorStop(0.92, `rgba(48,74,90,${alpha * 1.15})`)
+    rg.addColorStop(1, 'rgba(62,92,108,0)')
+    ctx.fillStyle = rg
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill()
   }
 }
 
@@ -1222,7 +1262,7 @@ function drawEnt(ctx: CanvasRenderingContext2D, w: World, e: Ent, px: number, py
     drawFold(ctx, e.c.body, look, px, cy, {
       t: t + e.phase, fold: e.fold, face: e.face, scale: sc, wet: e.s.wet, frozen: e.s.frozen, scorch: e.s.scorch, snowy: e.s.snowy, tint: e.s.tint,
       glow, ghost: e.c.look.ghost, moving, flying, stage: e.s.stage, open: e.open,
-      paper, shadow: !flying && e.c.move !== 'float' && !isCloud, night: night * 0.8, lit, unlitLamp,
+      paper, shadow: !flying && e.c.move !== 'float' && !isCloud, shadowSkew: Math.cos(w.dayFrac * Math.PI * 2) * 0.55, night: night * 0.8, lit, unlitLamp,
       spin: has(e, 'wind_turn') ? (e.s.glow > 0.5 ? 6 : Math.abs(w.wind(e.x)) * 2) : 0.6,
       alpha: e.generated && e.life < Infinity ? clamp((e.life - e.age) / 5) : 1,
       sx: pokeSx, sy: pokeSy, tilt: pokeTilt, gaze,
