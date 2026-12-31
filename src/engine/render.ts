@@ -404,10 +404,20 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, cam: Cam, vw:
     drawFold(ctx, e.c.body, e.c.look, px, py, { t, scale: z * (isSun ? 0.9 : 0.85), alpha: vis * (1 - rainy * 0.5), shadow: false, spin: 0.15 })
   }
 
-  // 4. 分层水墨远山 / 剪纸中丘（附手工宣纸切口高光边）
+  // 4. 分层水墨远山 / 立体纸雕灯箱中丘（垂直水墨渐变 + 层叠纸影 + 手工宣纸切口高光边）
   const layer = (par: number, seed: number, base: number, amp: number, col: HSL, step: number, idx: number) => {
-    const fillCol = mix(col, top, 0.15 + night * 0.4)
-    ctx.fillStyle = hsl(fillCol)
+    const fillCol = mix(col, top, 0.14 + night * 0.4)
+    const ridgeCol: HSL = [fillCol[0], Math.min(72, fillCol[1] + 6), Math.max(18, fillCol[2] - 5)]
+    const footCol = mix(fillCol, [40, 26, night > 0.4 ? 22 : 93], 0.46)
+    const hillGrad = ctx.createLinearGradient(0, Y(base - amp), 0, Y(base + amp * 1.4 + 90))
+    hillGrad.addColorStop(0, hsl(ridgeCol))
+    hillGrad.addColorStop(0.62, hsl(fillCol))
+    hillGrad.addColorStop(1, hsl(footCol))
+    ctx.save()
+    ctx.shadowColor = `rgba(42,30,18,${0.12 + idx * 0.04})`
+    ctx.shadowBlur = (10 + idx * 4) * z
+    ctx.shadowOffsetY = -3 * z
+    ctx.fillStyle = hillGrad
     ctx.beginPath(); ctx.moveTo(0, vh)
     const pts: [number, number][] = []
     for (let sx = -step; sx <= vw + step; sx += step) {
@@ -417,11 +427,12 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, cam: Cam, vw:
       ctx.lineTo(sx, py)
     }
     ctx.lineTo(vw, vh); ctx.closePath(); ctx.fill()
-    // 剪纸山脊轻亮边（模拟层叠宣纸厚度与受光切口）
+    ctx.restore()
+    // 剪纸山脊轻亮边（模拟手工宣纸厚度与受光切口）
     ctx.strokeStyle = sid === 'onsen'
-      ? `rgba(255,255,255,${0.42 - idx * 0.08})`
-      : `rgba(255,250,238,${(0.24 - idx * 0.04) * (1 - night * 0.55)})`
-    ctx.lineWidth = (sid === 'onsen' ? 2.4 : 1.35) * z
+      ? `rgba(255,255,255,${0.55 - idx * 0.08})`
+      : `rgba(255,251,240,${(0.36 - idx * 0.05) * (1 - night * 0.5)})`
+    ctx.lineWidth = (sid === 'onsen' ? 2.5 : 1.6) * z
     ctx.beginPath()
     for (let i = 0; i < pts.length; i++) {
       if (i === 0) ctx.moveTo(pts[i][0], pts[i][1])
@@ -430,13 +441,13 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, cam: Cam, vw:
     ctx.stroke()
     // 远山薄雾带（让层级产生东方留白呼吸感）
     if (idx === 0 || idx === 1) {
-      const mistY = Y(base + amp * 0.45)
-      const mg = ctx.createLinearGradient(0, mistY - 26 * z, 0, mistY + 46 * z)
+      const mistY = Y(base + amp * 0.42)
+      const mg = ctx.createLinearGradient(0, mistY - 30 * z, 0, mistY + 54 * z)
       mg.addColorStop(0, 'rgba(252,248,240,0)')
-      mg.addColorStop(0.5, `rgba(250,245,235,${(idx === 0 ? 0.14 : 0.10) * (1 - night * 0.65)})`)
+      mg.addColorStop(0.5, `rgba(252,247,236,${(idx === 0 ? 0.22 : 0.14) * (1 - night * 0.65)})`)
       mg.addColorStop(1, 'rgba(252,248,240,0)')
       ctx.fillStyle = mg
-      ctx.fillRect(0, mistY - 26 * z, vw, 72 * z)
+      ctx.fillRect(0, mistY - 30 * z, vw, 84 * z)
     }
   }
   sc.hills.forEach((hl, i) => layer(hl.par, hl.seed, hl.base, hl.amp, hl.col, hl.step, i))
@@ -460,11 +471,26 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, cam: Cam, vw:
   const groundGrad = ctx.createLinearGradient(0, Y(460), 0, vh)
   groundGrad.addColorStop(0, hsl(gTop))
   groundGrad.addColorStop(1, hsl(gBot))
+  ctx.save()
+  ctx.shadowColor = `rgba(42,28,16,${0.18 + night * 0.1})`
+  ctx.shadowBlur = 12 * z
+  ctx.shadowOffsetY = -4 * z
   ctx.fillStyle = groundGrad
   ctx.beginPath(); ctx.moveTo(0, vh)
   const x0 = Math.floor(cam.x / 10) * 10 - 10, x1 = cam.x + vw / z + 24
   for (let wx = x0; wx <= x1; wx += 10) ctx.lineTo(X(wx), Y(w.groundY(wx) + 1))
   ctx.lineTo(vw, vh); ctx.closePath(); ctx.fill()
+  ctx.restore()
+
+  // 前景厚棉纸二次坡度等高暗纹（增加立体剪纸层次感）
+  ctx.save()
+  ctx.fillStyle = hsl(mix(gTop, gBot, 0.48), 0.34)
+  ctx.beginPath(); ctx.moveTo(0, vh)
+  for (let wx = x0; wx <= x1; wx += 14) {
+    ctx.lineTo(X(wx), Y(w.groundY(wx) + 28 + Math.sin(wx * 0.012) * 5))
+  }
+  ctx.lineTo(vw, vh); ctx.closePath(); ctx.fill()
+  ctx.restore()
 
   // 地面内层折纸层次线（柔和的宣纸分层边）
   ctx.save()
@@ -1536,32 +1562,55 @@ function drawBondRibbons(ctx: CanvasRenderingContext2D, w: World, X: (x: number)
 }
 
 function drawThreads(ctx: CanvasRenderingContext2D, w: World, X: (x: number) => number, Y: (y: number) => number, z: number, t: number) {
-  for (const ch of w.chains) {
+  // 克制画线：同屏最多显示最近 2 条活跃连锁、每条只连最后 4 个去重节点，4.2s 平滑淡出，避免红线织网杂乱
+  const active = w.chains
+    .filter(ch => (w.t - ch.last) <= 4.2 && ch.events.length >= 2)
+    .sort((a, b) => b.last - a.last)
+    .slice(0, 2)
+  const seenPairs = new Set<string>()
+  active.forEach((ch, rank) => {
     const age = w.t - ch.last
-    if (age > 7 || ch.events.length < 2) continue
-    const nodes: Ent[] = []
-    for (const ev of ch.events) for (const id of ev.ids) { const e = w.get(id); if (e && !e.inside && nodes[nodes.length - 1] !== e) nodes.push(e) }
-    if (nodes.length < 2) continue
-    const a = clamp(1 - age / 7)
-    ctx.strokeStyle = `rgba(200,70,52,${0.75 * a})`; ctx.lineWidth = 1.6 * z
+    const allNodes: Ent[] = []
+    for (const ev of ch.events) {
+      for (const id of ev.ids) {
+        const e = w.get(id)
+        if (e && !e.inside && allNodes[allNodes.length - 1] !== e) allNodes.push(e)
+      }
+    }
+    const nodes = allNodes.slice(-4)
+    if (nodes.length < 2) return
+    const a = clamp(1 - age / 4.2) * (rank === 0 ? 1 : 0.52)
+    ctx.save()
+    ctx.strokeStyle = `rgba(200,72,54,${0.54 * a})`
+    ctx.lineWidth = (rank === 0 ? 1.35 : 0.95) * z
+    ctx.setLineDash([5 * z, 4 * z])
     ctx.beginPath()
-    for (let i = 0; i < nodes.length; i++) {
-      const e = nodes[i]; const px = X(e.x), py = Y(e.y - e.r * 0.8)
-      if (i === 0) ctx.moveTo(px, py)
-      else { const p0 = nodes[i - 1]; const qx = (X(p0.x) + px) / 2, qy = Math.max(Y(p0.y - p0.r * 0.8), py) + 30 * z + Math.sin(t * 2 + i) * 4 * z; ctx.quadraticCurveTo(qx, qy, px, py) }
+    let drawn = false
+    for (let i = 1; i < nodes.length; i++) {
+      const p0 = nodes[i - 1], e = nodes[i]
+      const pk = p0.id < e.id ? `${p0.id}:${e.id}` : `${e.id}:${p0.id}`
+      if (seenPairs.has(pk)) continue
+      seenPairs.add(pk)
+      const x0 = X(p0.x), y0 = Y(p0.y - p0.r * 0.8), px = X(e.x), py = Y(e.y - e.r * 0.8)
+      const qx = (x0 + px) / 2, qy = Math.max(y0, py) + 22 * z + Math.sin(t * 2 + i) * 3 * z
+      ctx.moveTo(x0, y0)
+      ctx.quadraticCurveTo(qx, qy, px, py)
+      drawn = true
     }
-    ctx.stroke()
-    ctx.fillStyle = `rgba(200,70,52,${a})`
-    for (const e of nodes) { ctx.beginPath(); ctx.arc(X(e.x), Y(e.y - e.r * 0.8), 2.4 * z, 0, Math.PI * 2); ctx.fill() }
-    const last = nodes[nodes.length - 1]
-    const n = ch.events.filter(e => e.rule !== 'root').length
-    if (n >= 2) {
-      const lx = X(last.x) + 14 * z, ly = Y(last.y - last.r * 2) - 10 * z
-      ctx.font = `bold ${13 * z}px "LXGW WenKai Screen", serif`
-      ctx.fillStyle = `rgba(251,247,238,${0.92 * a})`; roundRect(ctx, lx - 4 * z, ly - 13 * z, 58 * z, 18 * z, 4 * z); ctx.fill()
-      ctx.fillStyle = `rgba(200,70,52,${a})`; ctx.fillText(`连锁 ×${n}`, lx, ly)
+    if (drawn) ctx.stroke()
+    ctx.setLineDash([])
+    if (rank === 0) {
+      const last = nodes[nodes.length - 1]
+      const n = ch.events.filter(e => e.rule !== 'root').length
+      if (n >= 2) {
+        const lx = X(last.x) + 14 * z, ly = Y(last.y - last.r * 2) - 10 * z
+        ctx.font = `bold ${12.5 * z}px "LXGW WenKai Screen", serif`
+        ctx.fillStyle = `rgba(251,247,238,${0.9 * a})`; roundRect(ctx, lx - 5 * z, ly - 13 * z, 60 * z, 18 * z, 5 * z); ctx.fill()
+        ctx.fillStyle = `rgba(181,73,58,${a})`; ctx.fillText(`连锁 ×${n}`, lx, ly)
+      }
     }
-  }
+    ctx.restore()
+  })
 }
 
 export function star4(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
