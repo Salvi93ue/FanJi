@@ -3,6 +3,7 @@
 import type { Ent, World } from './world'
 import { has, any, isAnimal, isGuarded, isLamp, areBonded } from './world'
 import { LEX } from './lexicon'
+import { EXTRA_RULES } from './rulesExtra'
 
 export interface Rule {
   id: string
@@ -702,6 +703,8 @@ export const RULES: Rule[] = [
       b.s.frozen = 0; b.s.mood = Math.min(1, b.s.mood + 0.5); b.bubble = { text: '暖和多了！', t: 2.2 }
       w.ev('new.scarf_wrap', [a, b], `${nm(b)}裹上了软绵绵的${nm(a)}，风再大也不怕冷了`, { from: a, emoji: '🧣' })
     } },
+
+  ...EXTRA_RULES,
 
   { id: 'soc.curious', name: '打量', hint: '动物 ＋ 任何东西', cd: 200, a: ANIMAL, b: (e) => !isAnimal(e) && !e.scenery && !has(e, 'cloud'),
     run: (a, b, w) => { a.bubble = { text: '？', t: 1.5 }; w.ev('greet', [a, b], `${nm(a)}围着${nm(b)}嗅了嗅`, {}) } },
