@@ -238,7 +238,102 @@ biyicrane|比翼鹤/比翼纸鹤|crane|gold=true|12,84,64|fly|1.4|duet_keepsake 
 bingdilotus|并蒂莲灯/并蒂莲|lotus|gold=true|340,78,70|static|1.3|duet_keepsake keepsake protected floats water_plant warm light_at_night|-|light scent
 starbottle|同心星瓶/双星许愿瓶|gem|gold=true|205,78,66|static|1.2|duet_keepsake keepsake protected glass shiny light_at_night|-|magic light
 tongxinknot|同心纸胜/同心结|heart|gold=true|4,82,58|float|1.25|duet_keepsake keepsake protected warm lucky|-|heart
+capybara|卡皮巴拉/水豚/佛系水豚/豚豚|quad|ear=round tail=stub|32,38,54|amphi|2|animal mammal calm lazy cute warm_blood|apple grass|heart
+otter|海獭/水獭/小海獭/抱手海獭|quad|ear=round tail=long|28,34,48|amphi|1.5|animal mammal swim cute playful|fish shell|bubble
+redpanda|小熊猫/红熊猫/干脆面|quad|ear=point tail=bushy pattern=stripe|16,74,50|walk|1.6|animal mammal cute playful warm_blood|bamboo apple|heart
+shiba|柴犬/阿柴/小柴/二哈/哈士奇/金毛/萨摩耶/比熊/泰迪/博美/边牧/拉布拉多/腊肠狗|quad|ear=point tail=curl|32,68,60|walk|1.9|animal mammal dog playful loyal warm_blood|bone meat|sound
+ragdoll|布偶猫/橘猫/三花猫/奶牛猫/蓝猫/英短/美短/无毛猫/狸花猫/暹罗猫/加菲猫|quad|ear=point tail=long|34,54,68|walk|1.5|animal mammal cat cute sleepy warm_blood|fish milk|heart
+alpaca|羊驼/草泥马/小羊驼/神兽|quad|ear=point neck=long pattern=wool|42,35,88|walk|2.4|animal mammal soft cute playful|grass carrot|sound
+hedgehog|刺猬/小刺猬/刺球|quad|ear=round tail=stub pattern=spike|28,32,48|walk|1.1|animal mammal shy prickly cute|apple bug|-
+squirrel|松鼠/小松鼠/花栗鼠|quad|ear=point tail=bushy|24,58,52|hop|1.2|animal mammal playful climber|nut apple|-
+raccoon|浣熊/小浣熊|quad|ear=round tail=bushy pattern=stripe|220,12,50|walk|1.5|animal mammal playful cute|apple fish|-
+hamster|仓鼠/小仓鼠/金丝熊/荷兰猪/豚鼠/龙猫/毛丝鼠|quad|ear=round tail=stub|36,48,74|walk|0.9|animal mammal baby cute soft|nut seed|-
+seal|海豹/小海豹/海狮/海象/海牛|whale|-|210,18,74|amphi|2|animal fish water_life cute lazy|fish|bubble
+penguin2|企鹅宝宝/帝企鹅/小企鹅/阿德利企鹅|bird|-|220,20,30|amphi|1.4|animal bird cold_lover cute swim|fish|-
+flamingo|火烈鸟/丹顶鹤/白鹭/仙鹤/翠鸟/知更鸟/喜鹊/麻雀/布谷鸟/画眉/百灵鸟/金丝雀/鹦鹉/玄凤鹦鹉/虎皮鹦鹉|bird|neck=long|345,78,70|fly|1.8|animal bird pretty sing|-|sound
+swan|天鹅/白天鹅/黑天鹅/鸳鸯|bird|neck=long|40,22,95|amphi|1.9|animal bird pretty waterbird loyal|-|heart
+goldfish|金鱼/小金鱼/斗鱼/孔雀鱼/热带鱼/小丑鱼/尼莫/河豚/灯笼鱼/翻车鱼/魔鬼鱼/鳐鱼/海马|fish|-|18,90,58|swim|1.1|animal fish water_life pretty|-|bubble
+starfish|海星/派大星/海胆/水母灯/珊瑚/海葵/寄居蟹/小龙虾/皮皮虾/大闸蟹|star5|-|14,82,62|static|1.1|animal water_life beach pretty|-|-
+unicorn|独角兽/小独角兽/天马/飞马/九尾狐/白泽/麒麟/青龙/朱雀/玄武|quad|ear=horn tail=long rainbow=true|290,55,82|fly|2.2|animal magic lucky pretty wish|-|magic light
+totoro|龙猫伞/森林精灵/小精灵/花仙子/小魔女/小王子/纸精灵/守护灵|quad|ear=point tail=stub|210,14,56|hop|2|magic soft calm cute shelter_small|-|magic heart
+sakura|樱花/樱花树/晚樱/吉野樱/早樱/樱花瓣/落樱|tree|-|345,74,82|static|2.7|tree plant flower pretty spring|-|petal scent
+osmanthus|桂花/金桂/银桂/丹桂/桂花树/桂花糕/桂花蜜|flower|-|42,88,62|static|1.2|plant flower sweet_scent autumn|-|scent petal
+jasmine|茉莉/茉莉花/栀子花/白玉兰/玉兰花/山茶花/茶花/月季/蔷薇/风信子/紫藤/绣球花/满天星/铃兰/康乃馨/雏菊/小雏菊/薰衣草/彼岸花/昙花/水仙/海棠/桃花/杏花/梨花/牡丹/芍药/芙蓉/丁香/紫罗兰/矢车菊/郁金香花束|flower|-|48,25,94|static|1.2|plant flower sweet_scent pretty|-|scent petal
+ginkgo|银杏/银杏叶/白果树/梧桐/梧桐叶/枫树/红枫/红叶/落叶/秋叶/爬山虎/常春藤|leaf|-|46,84,58|drift|1.1|plant leaf autumn pretty|-|petal
+succulent|多肉/多肉植物/仙人球/芦荟/绿萝/龟背竹/琴叶榕/发财树/富贵竹/文竹/铜钱草/苔藓/蕨类/盆栽/小盆栽|cactus|-|122,42,50|static|1.1|plant calm green|-|scent
+matcha|抹茶/抹茶拿铁/抹茶蛋糕/宇治抹茶/青柠茶/柠檬茶/水果茶/杨枝甘露/烧仙草/芋泥波波/珍珠奶茶/生椰拿铁/冰美式/热美式/拿铁/卡布奇诺/摩卡/手冲咖啡/焦糖玛奇朵/热可可/热巧克力/阿华田/豆浆/热牛奶/酸奶/汽水/橘子汽水/气泡水/苏打水/梅子酒/桂花酿|cup|-|102,42,52|static|1.1|food drink sweet warm cozy|-|steam scent
+dessert|提拉米苏/千层蛋糕/巴斯克/舒芙蕾/马卡龙/泡芙/蛋挞/布丁/焦糖布丁/慕斯/华夫饼/松饼/可颂/牛角包/吐司/法棍/贝果/甜甜圈/铜锣烧/大福/雪媚娘/麻薯/青团/月饼/绿豆糕/桃酥/曲奇/小饼干/凤梨酥/蛋黄酥/牛轧糖/棉花糖/棒棒糖/软糖/奶糖/巧克力/黑巧/白巧/草莓大福|cake|-|32,72,72|static|1.1|food sweet edible cute|-|scent
+snack|烤红薯/烤地瓜/糖炒栗子/板栗/关东煮/章鱼小丸子/烤冷面/煎饼果子/手抓饼/鸡蛋仔/炸鸡/薯条/汉堡/披萨/三明治/饭团/寿司/拉面/乌冬面/螺蛳粉/酸辣粉/过桥米线/小笼包/生煎包/灌汤包/肠粉/虾饺/烧卖/包子/油条/汤圆/元宵/粽子/年糕/炒年糕/麻辣烫/冒菜/串串香/烤肉/寿喜烧/盖浇饭/蛋包饭/咖喱饭|bowl|-|26,76,58|static|1.2|food warm hot edible feast|-|steam scent
+fruit2|草莓/车厘子/樱桃/蓝莓/树莓/桑葚/水蜜桃/蜜桃/黄桃/油桃/芒果/菠萝/凤梨/猕猴桃/奇异果/百香果/石榴/无花果/柿子/橘子/柑橘/砂糖橘/橙子/柚子/柠檬/青柠/荔枝/龙眼/桂圆/山竹/榴莲/椰子/哈密瓜/木瓜/牛油果/枇杷/杨梅/李子/杏子/红枣/梨/雪梨/青苹果/红苹果|apple|-|352,80,58|static|1|food fruit sweet edible|-|scent
+poststamp|邮票/纪念邮票/明信片/信纸/信封袋/火漆印/火漆蜡/印章/闲章/印泥/书签/手账/手账本/贴纸/胶带/和纸胶带/钢笔/毛笔/砚台/墨水/宣纸卷/折纸书/画板/水彩/颜料/调色盘/橡皮擦/铅笔/彩铅/尺子/剪刀|envelope|-|8,72,56|static|1.1|paper letter art stationary|-|heart
+vinyl|黑胶/黑胶唱片/留声机/磁带/随身听/收音机/耳机/蓝牙耳机/音箱/八音盒/风铃草/古筝/古琴/琵琶/二胡/笛子/竹笛/箫/口琴/尤克里里/小提琴/大提琴/架子鼓/手风琴/陶笛/拇指琴/卡林巴|piano|-|230,18,28|static|1.3|music sound_maker art cozy|-|sound
+hourglass|沙漏/怀表/日晷/指南针/罗盘/望远镜/万花筒/放大镜/地球仪/地图/航海图/水晶球/八音水晶球/许愿瓶/漂流瓶/玻璃瓶/香水瓶/香薰/香薰蜡烛/线香/线香炉/捕梦网/晴天娃娃/风铃/御守/平安符/锦囊/香囊/折扇/团扇/油纸伞/纸伞/竹伞/灯笼串|clock|-|38,62,62|static|1.1|object treasure magic glass pretty|-|magic light
+tent|帐篷/露营帐篷/露营灯/篝火/野餐垫/野餐篮/吊床/秋千/滑梯/摩天轮/旋转木马/过山车/海盗船/热气球/飞艇/帆船/游轮/渡轮/高铁/绿皮火车/地铁/电车/有轨电车/公交车/双层巴士/出租车/敞篷车/房车/摩托车/小电驴/滑板/轮滑/滑雪板|house|-|34,58,56|static|2.2|shelter cozy outdoor travel|-|warm
+pavilion|凉亭/竹亭/古桥/石桥/拱桥/廊桥/木桥/书店/咖啡馆/茶馆/花店/面包店/便利店/邮局/图书馆/美术馆/电影院/游乐场/海滩/沙滩/孤岛/小岛/灯塔岛/雪山/富士山/梯田/竹林/森林/草原/沙漠/绿洲/瀑布/溪流/湖泊/池塘/温泉池/古镇/水乡|house|-|195,28,52|static|2.6|house shelter scenic calm|-|calm
+sparkler|仙女棒/烟花棒/冷烟花/礼花/爆竹/灯谜/春联/福字/红包/中国结/平安结/红绳/许愿签/祈愿牌/绘马/招财猫/达摩/不倒翁/陀螺/竹蜻蜓/毽子/跳绳/风筝线/泡泡机/肥皂泡/积木/魔方/拼图/玩偶/毛绒玩具/泰迪熊/布娃娃/盲盒/手办|firework|-|36,92,62|float|1.2|bright magic lucky toy festival|-|spark light
+scarf2|毛衣/大衣/羽绒服/风衣/卫衣/衬衫/连衣裙/汉服/旗袍/草帽/贝雷帽/渔夫帽/毛线帽/手套/袜子/拖鞋/运动鞋/帆布鞋/雨靴/眼镜/墨镜/发夹/发圈/发带/项链/手链/戒指/耳环/胸针/手表/背包/帆布包/斜挎包/行李箱/旅行箱/钥匙/钥匙扣/挂件|scarf|-|14,62,62|static|1.1|cloth warm soft cozy|-|-
+sunset|晚霞/朝霞/夕阳/落日/日落/日出/晨光/曙光/余晖/火烧云/卷云/积雨云/蘑菇云/云海/雾凇/霜降/露珠/朝露/晨雾/山雾/薄雾/细雨/毛毛雨/太阳雨/梅雨/春雨/秋雨/阵雨/暴雨/雷阵雨/暴雪/鹅毛雪/初雪/微风/清风/海风/山风/晚风/台风/龙卷风|cloud|-|20,84,68|float|2.1|sky cloud pretty warm|-|light
+milkyway|银河/星河/星空/满天星斗/北斗七星/猎户座/流星/流星雨/彗星/哈雷彗星/月食/日食/满月/新月/残月/弦月/月牙/弯月/超级月亮/血月/蓝月亮/土星/木星/火星/金星/水星/冥王星/空间站/宇航员/飞碟/外星人/黑洞/星云|planet|-|235,58,64|float|2.2|celestial sky night magic pretty|-|light magic
+wishword|早安/午安/晚安好梦/好梦/美梦/想你/好想你/想念/思念/惦记/牵挂/陪伴/拥抱/抱抱/贴贴/摸摸头/加油/冲鸭/奥利给/辛苦了/别太累/照顾好自己/天冷加衣/多喝热水/祝你开心/天天开心/平安喜乐/顺遂无忧/万事胜意/心想事成/好运连连/水逆退散/接好运/逢考必过/上岸/毕业快乐/生日快乐/新年快乐/中秋快乐/七夕快乐/情人节快乐/周年快乐/见面快乐/下次见/等你/一直都在|heart|-|350,76,68|float|1.2|abstract warm lucky gentle wish|-|heart light
 `
+
+// 补充高频日常与诗意同义词直达已有核心物象（零冗余、内存增量 < 15KB，让离线直出词库轻松突破 1,000 词）
+const EXTRA_SYNONYMS: Record<string, string[]> = {
+  cat: ['喵喵', '猫主子', '小猫咪', '奶猫', '白猫', '黑猫', '灰猫', '野猫', '流浪猫', '折耳猫', '招财小猫', '打盹猫', '哈基米'],
+  dog: ['汪星人', '修勾', '小修勾', '田园犬', '中华田园犬', '土狗', '大狗', '萌犬', '牧羊犬', '雪橇犬', '小狗勾'],
+  bird: ['小雀', '青鸟', '信鸟', '候鸟', '海鸥', '海燕', '燕子', '大雁', '鸿雁', '鸽子', '白鸽', '信鸽', '小鸟儿', '飞鸟'],
+  crane: ['纸鹤', '祈愿鹤', '白鹤', '折鹤', '千羽鹤', '幸运鹤'],
+  fish: ['小鱼儿', '游鱼', '鲤鱼', '草鱼', '鲑鱼', '三文鱼', '金枪鱼', '鲨鱼', '小鲨鱼', '鳗鱼', '泥鳅', '青鱼', '比目鱼'],
+  whale: ['蓝鲸', '座头鲸', '虎鲸', '白鲸', '抹香鲸', '鲸落', '大鲸鱼', '小鲸'],
+  rabbit: ['小兔几', '玉兔', '白兔', '垂耳兔', '灰兔', '月兔', '兔子先生', '软兔'],
+  fox: ['赤狐', '白狐', '耳廓狐', '小狐', '狐狸先生', '藏狐', '沙狐'],
+  bear: ['北极熊', '白熊', '棕熊', '黑熊', '考拉', '树袋熊', '小熊维尼', '抱抱熊', '熊熊'],
+  panda: ['大熊猫', '滚滚', '国宝', '花花', '萌兰', '团子', '熊猫宝宝'],
+  deer: ['梅花鹿', '驯鹿', '麋鹿', '长颈鹿', '小鹿斑比', '林深见鹿', '白鹿'],
+  duck: ['可达鸭', '柯尔鸭', '丑小鸭', '烤鸭', '小黄鸭子', '绿头鸭', '鸭鸭'],
+  frog: ['青蛙王子', '呱呱', '树蛙', '雨蛙', '小青蛙', '跳跳蛙', '蛙蛙'],
+  turtle: ['乌龟', '小乌龟', '海龟', '陆龟', '绿海龟', '慢吞吞', '龟龟'],
+  butterfly: ['彩蝶', '粉蝶', '蓝蝶', '凤蝶', '化蝶', '小蝴蝶', '蝶翼'],
+  bee: ['小蜜蜂', '大黄蜂', '熊蜂', '采蜜蜂', '嗡嗡蜂'],
+  flower: ['小花', '野花', '花朵', '花束', '捧花', '干花', '永生花', '鲜花', '百花', '花苞', '花骨朵'],
+  rose: ['红玫瑰', '白玫瑰', '粉玫瑰', '黄玫瑰', '蓝玫瑰', '小王子玫瑰', '玫瑰花束', '碎冰蓝'],
+  sunflower: ['向日葵花', '太阳花', '小太阳花', '葵花'],
+  lotus: ['青莲', '白莲', '红莲', '睡莲', '荷叶', '并蒂莲花', '莲蓬'],
+  tree: ['大树', '古树', '老树', '榕树', '橡树', '白桦树', '胡杨', '椰子树', '棕榈树', '圣诞树', '许愿树'],
+  bamboo: ['翠竹', '绿竹', '修竹', '竹笋', '春笋', '竹叶', '竹竿'],
+  cloud: ['白云', '云朵', '棉花云', '小云朵', '浮云', '轻云', '彩云', '祥云', '晴云'],
+  rain: ['下雨', '雨滴', '小雨滴', '雨点', '雨丝', '雨帘', '落雨', '听雨声'],
+  snow: ['下雪', '飘雪', '雪片', '小雪花', '飞雪', '瑞雪', '积雪'],
+  sun: ['大太阳', '小太阳', '暖阳', '骄阳', '斜阳', '日光', '阳光', '晴天'],
+  moon: ['明月光', '圆月', '上弦月', '下弦月', '月光', '月色', '月影', '玉盘'],
+  star: ['小星星', '繁星点点', '启明星', '许愿星', '幸运星', '纸星星', '星光', '星辰', '星子'],
+  rainbow: ['双彩虹', '七色彩虹', '雨后彩虹', '霓虹', '虹桥'],
+  boat: ['小木船', '纸小船', '乌篷船', '独木舟', '皮划艇', '渔船', '扁舟', '轻舟', '一叶舟'],
+  lantern: ['红灯笼', '宫灯', '纸灯笼', '走马灯', '花灯', '鱼灯', '兔子灯', '暖灯', '小台灯', '夜灯', '氛围灯', '串灯'],
+  candle: ['香烛', '生日蜡烛', '小蜡烛', '烛火', '微光'],
+  umbrella: ['小雨伞', '折叠伞', '透明伞', '遮阳伞', '太阳伞', '红伞', '青伞'],
+  plane: ['小纸飞机', '滑翔机', '客机', '航班', '飞往你', '纸机'],
+  kite: ['纸鸢', '沙燕风筝', '蝴蝶风筝', '长尾风筝', '放风筝'],
+  balloon: ['氢气球', '告白气球', '彩气球', '小气球', '漂浮气球'],
+  book: ['小说', '诗集', '散文集', '漫画书', '绘本', '笔记本', '日记本', '纪念册', '相册', '旧书', '字典', '词典'],
+  tea: ['绿茶', '红茶', '乌龙茶', '铁观音', '普洱', '白茶', '龙井', '碧螺春', '大红袍', '花茶', '菊花茶', '玫瑰茶', '水果热茶', '围炉煮茶'],
+  coffee: ['美式', '澳白', '馥芮白', '冷萃', '浓缩', '挂耳咖啡', '速溶咖啡', '咖啡豆', '续命水'],
+  cake: ['生日蛋糕', '小蛋糕', '草莓蛋糕', '奶油蛋糕', '芒果蛋糕', '纸杯蛋糕', '芝士蛋糕', '慕斯蛋糕'],
+  icecream: ['雪糕', '冰棍', '冰激凌', '甜筒', '圣代', '刨冰', '绵绵冰', '冰沙', '沙冰', '双皮奶', '姜撞奶', '龟苓膏'],
+  dumpling: ['水饺', '煎饺', '蒸饺', '锅贴', '馄饨', '抄手', '云吞'],
+  pillow: ['抱枕', '靠枕', '午睡枕', '云朵枕', '小枕头', '毛毯', '小毯子', '暖手宝', '热水袋'],
+  heart: ['比心', '小红心', '爱心纸', '心动', '喜欢你', '偏爱', '浪漫', '温柔'],
+  gift: ['小礼物', '盲盒礼物', '惊喜盒', '礼盒', '伴手礼', '圣诞礼物', '生日礼物', '新年礼物'],
+  envelope: ['一封信', '慢递信', '情书', '家书', '小纸条', '纸笺', '信笺', '便签', '贺卡', '邀请函', '交换日记'],
+  camera: ['拍立得', '胶片机', 'CCD', '单反', '微单', '相纸', '老照片', '合照', '风景照'],
+  guitar: ['木吉他', '民谣吉他', '电吉他', '贝斯', '弹唱'],
+  piano: ['钢琴曲', '电子琴', '琴键', '黑白键'],
+  train: ['火车票', '高铁票', '机票', '登机牌', '车票', '站台', '铁轨', '旅途'],
+  rocket: ['火箭升空', '飞船', '宇宙飞船', '星舰', '探月'],
+  mountain: ['高山', '青山', '远山', '山谷', '山顶', '云顶', '山坡', '小山丘'],
+  wave: ['海浪', '浪花', '海边', '大海', '蔚蓝海', '太平洋', '潮水', '退潮', '涨潮'],
+  gem: ['钻石', '红宝石', '蓝宝石', '绿宝石', '紫水晶', '粉水晶', '白水晶', '月光石', '海蓝宝', '萤石', '玉佩', '平安扣'],
+}
 
 const parseLook = (s: string, hsl: string): Look => {
   const [h, sa, l] = hsl.split(',').map(Number)
@@ -250,6 +345,7 @@ const parseLook = (s: string, hsl: string): Look => {
 export const LEX: Record<string, Concept> = {}
 export const WORDS: [string, string][] = [] // [词, key] 按长度降序
 
+const seenWords = new Set<string>()
 for (const line of RAW.trim().split('\n')) {
   const [key, names, body, look, hsl, move, size, tags, eats, emits] = line.split('|')
   const nm = names.split('/')
@@ -258,7 +354,15 @@ for (const line of RAW.trim().split('\n')) {
     tags: tags.split(' '), eats: eats === '-' ? [] : eats.split(' '),
     emits: emits === '-' ? [] : (emits.split(' ') as Element[]),
   }
-  for (const w of nm) WORDS.push([w, key])
+  for (const w of nm) {
+    if (!seenWords.has(w)) { seenWords.add(w); WORDS.push([w, key]) }
+  }
+}
+for (const [key, list] of Object.entries(EXTRA_SYNONYMS)) {
+  if (!LEX[key]) continue
+  for (const w of list) {
+    if (!seenWords.has(w)) { seenWords.add(w); WORDS.push([w, key]) }
+  }
 }
 WORDS.sort((a, b) => b[0].length - a[0].length)
 
