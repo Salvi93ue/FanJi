@@ -63,6 +63,7 @@ export function GardenView({
     season: world.season,
     gentle: world.gentle,
     codex: 0,
+    gone: world.gone.length,
     sceneName: world.scene.name,
     sceneShort: world.scene.shortName,
     sceneId: world.sceneId,
@@ -74,6 +75,8 @@ export function GardenView({
   const [bgmOn, setBgmOn] = useState(false)
   const [shot, setShot] = useState(false)
   const [gallery, setGallery] = useState(false)
+  const [goneOpen, setGoneOpen] = useState(false)
+  const [goneTab, setGoneTab] = useState<'all' | 'food' | 'nature'>('all')
   const [drawer, setDrawer] = useState(false)
   const [guide, setGuide] = useState(() => {
     try { return !localStorage.getItem(ONBOARD_KEY) } catch { return false }
@@ -147,6 +150,7 @@ export function GardenView({
           season: world.season,
           gentle: world.gentle,
           codex: Object.keys(world.codex).length,
+          gone: world.gone.length,
           sceneName: world.scene.name,
           sceneShort: world.scene.shortName,
           sceneId: world.sceneId,
@@ -287,6 +291,18 @@ export function GardenView({
     if (mode === 'pact') { const tmp = world.ents.filter(x => x.tmp && x.age < x.life); if (tmp.length > 8) tmp[0].age = tmp[0].life }
   }
 
+  const refoldFromGone = (name: string) => {
+    const c = compose(name)
+    const r = wrap.current!.getBoundingClientRect()
+    const x = cam.current.x + r.width / cam.current.z / 2 + (Math.random() - 0.5) * 180
+    const e = world.spawn(c, x, c.move === 'float' || c.move === 'fly' ? 160 : 40, { fold: 0, falling: c.move !== 'float' && c.move !== 'fly', generated: mode === 'pact', life: mode === 'pact' ? 300 : Infinity })
+    if (mode === 'sandbox') { e.note = { id: 'sb:' + e.id, author: '试', mine: true }; capSandbox(world) }
+    sfx.fold()
+    setSel(e)
+    setGoneOpen(false)
+    force(v => v + 1)
+  }
+
   const wishStar = () => {
     const who = db.profile?.name || '我'
     world.nudge('star', who, true)
@@ -325,6 +341,9 @@ export function GardenView({
         </button>
         <div className="hud-subrow">
           <span className="chip" title="这座纸庭里已经发生过的不同反应">图鉴 {hud.codex}</span>
+          <button type="button" className="chip btn" onClick={() => setGoneOpen(true)} title="查看被吃掉、融化、蜕变或离开纸庭的生灵去向">
+            🌿 去向录{hud.gone > 0 ? ` ${hud.gone}` : ''}
+          </button>
           {extraHud}
         </div>
       </div>
@@ -429,6 +448,48 @@ export function GardenView({
         </div>
       )}
       {gallery && <SceneGallery current={hud.sceneId} onSelect={switchScene} onClose={() => setGallery(false)} syncTip={sceneSyncTip} />}
+      {goneOpen && (
+        <div className="modal-bg" onClick={() => setGoneOpen(false)}>
+          <div className="paper modal" style={{ maxWidth: 460, width: '92vw', maxHeight: '78vh', display: 'flex', flexDirection: 'column', padding: '18px 20px' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 17 }}>🌿 生态瓶 · 去向录</h3>
+              <button type="button" className="btn ghost sm" onClick={() => setGoneOpen(false)}>关闭</button>
+            </div>
+            <div className="faint" style={{ fontSize: 12, marginBottom: 10 }}>
+              记录纸庭里被吃掉、暂居肚子、晒化、烧成灰、沉水或蜕变的生灵去向。你的真实纸笺永远受保护；右上角 ⋯ 可切「温和 / 野性」生态脾气。
+            </div>
+            <div className="row" style={{ gap: 6, marginBottom: 10 }}>
+              {([['all', '全部'], ['food', '食物链'], ['nature', '自然演变']] as const).map(([k, label]) => (
+                <button key={k} type="button" className={'btn sm' + (goneTab === k ? ' zhu' : ' ghost')} onClick={() => setGoneTab(k)}>{label}</button>
+              ))}
+            </div>
+            <div style={{ overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {(() => {
+                const list = [...world.gone].reverse().filter(item => {
+                  if (goneTab === 'food') return item.kind === 'eaten' || item.kind === 'swallowed'
+                  if (goneTab === 'nature') return item.kind !== 'eaten' && item.kind !== 'swallowed'
+                  return true
+                })
+                if (!list.length) {
+                  return <div className="faint" style={{ textAlign: 'center', padding: '28px 10px' }}>生态瓶里目前平平安安，还没有生灵被吃掉或融化消失。</div>
+                }
+                return list.map(item => (
+                  <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(60,45,30,0.045)', border: '1px solid rgba(60,45,30,0.08)' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600 }}>
+                        <span style={{ marginRight: 5 }}>{item.emoji}</span>{item.name}
+                        <span className="faint" style={{ fontSize: 11, fontWeight: 400, marginLeft: 6 }}>第 {item.day} 天</span>
+                      </div>
+                      <div className="faint" style={{ fontSize: 12, marginTop: 2 }}>{item.reason}</div>
+                    </div>
+                    <button type="button" className="btn sm" style={{ flexShrink: 0 }} onClick={() => refoldFromGone(item.name)}>再折一只</button>
+                  </div>
+                ))
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
       {shot && <PostcardModal name={`凡几纸庭-第${hud.day}天.png`} onClose={() => setShot(false)} make={() => gardenPostcard(cv.current!, `${hud.sceneName} · 第 ${hud.day} 天 · ${hud.time} · ${hud.weather}`, world.diary.length ? world.diary[world.diary.length - 1].text : '纸庭里很安静，大家各自待着。')} />}
     </div>
   )

@@ -144,6 +144,17 @@ export interface WEvent { t: number; rule: string; ids: number[]; text: string; 
 export interface Chain { id: number; start: number; last: number; events: WEvent[]; written: boolean; ids: Set<number> }
 export interface DiaryEntry { t: number; day: number; text: string; len: number; peer: boolean }
 export interface CodexEntry { rule: string; names: string; first: number; count: number }
+export interface GoneRecord {
+  id: string
+  name: string
+  key: string
+  kind: 'eaten' | 'swallowed' | 'melted' | 'burned' | 'sank' | 'morphed' | 'vanished'
+  reason: string
+  by?: string
+  day: number
+  t: number
+  emoji: string
+}
 
 export const ROOT_TEXT: Partial<Record<string, string>> = {
   rain: '{s}下起了雨', snow: '{s}飘起了雪', sound: '{s}出了声', scent: '{s}的香味飘了出来', heart: '{s}冒出了小爱心',
@@ -157,6 +168,28 @@ export class World {
   chains: Chain[] = []
   diary: DiaryEntry[] = []
   codex: Record<string, CodexEntry> = {}
+  gone: GoneRecord[] = []
+
+  /** 记录纸庭中生灵/物件的生态去向（被吃掉、吞入肚子、融化、烧成灰、沉水、蜕变或离开），方便在「去向录」回溯与再折回来 */
+  recordGone(e: Ent, kind: GoneRecord['kind'], reason: string, emoji = '🍃', by?: string) {
+    if (e.scenery) return
+    const key = e.c.key.replace(/^w:/, '')
+    if (['puddle', 'steam', 'ash', 'snowpile'].includes(key) && kind === 'vanished') return
+    const last = this.gone[this.gone.length - 1]
+    if (last && last.name === e.c.name && last.kind === kind && Math.abs(this.t - last.t) < 4) return
+    this.gone.push({
+      id: `${e.id}-${Math.floor(this.t * 10)}-${this.gone.length}`,
+      name: e.c.name,
+      key: e.c.name || key,
+      kind,
+      reason,
+      by,
+      day: this.day,
+      t: this.t,
+      emoji,
+    })
+    if (this.gone.length > 80) this.gone.splice(0, this.gone.length - 80)
+  }
   newDiscoveries: { key: string; text: string; t: number }[] = []
   t = DAY_LEN * 0.32
   speed = 1
@@ -547,7 +580,13 @@ export class World {
     this.ambient(dt)
     this.closeChains()
     // 清理：纸笺、风景、受保护的东西永远保留；普通造物只留最近的一批，避免无限增长
-    this.ents = this.ents.filter(e => e.age < e.life || e.note || e.scenery || e.c.tags.includes('protected'))
+    const kept: Ent[] = []
+    for (const e of this.ents) {
+      if (e.age < e.life || e.note || e.scenery || e.c.tags.includes('protected')) { kept.push(e); continue }
+      const already = this.gone.some(g => g.name === e.c.name && Math.abs(this.t - g.t) < 6)
+      if (!already && !e.tmp) this.recordGone(e, 'vanished', `${e.c.name}在纸庭游历了一阵，悄悄告别离开了`, '🍃')
+    }
+    this.ents = kept
     const transient = this.ents.filter(e => !e.note && !e.scenery && !e.c.tags.includes('protected'))
     if (transient.length > 200) {
       const drop = new Set(transient.slice(0, transient.length - 200))
@@ -1116,7 +1155,15 @@ export class World {
 
   /** 物质转化。纸笺折物保留原名与纸笺，只换身体 */
   morph(e: Ent, key: string, keepNameForNote = true) {
+    const oldName = e.c.name
+    const oldKey = e.c.key
     const nc = this.C(key)
+    if (!e.note && !e.scenery && oldKey !== key && !['seed', 'sprout'].includes(oldKey)) {
+      const kind: GoneRecord['kind'] = key === 'ash' ? 'burned' : (key === 'puddle' || key === 'honey') ? 'melted' : 'morphed'
+      const em = kind === 'burned' ? '🌫️' : kind === 'melted' ? '💧' : '✨'
+      const why = kind === 'burned' ? `${oldName}烧成了一小撮灰` : kind === 'melted' ? `${oldName}融化变成了${nc.name}` : `${oldName}形态蜕变成了${nc.name}`
+      this.recordGone(e, kind, why, em)
+    }
     if (e.note && keepNameForNote) { nc.name = e.c.name; nc.tags = [...new Set([...nc.tags, 'paper'])] }
     nc.look = e.note ? { ...nc.look, h: e.c.look.h, s: e.c.look.s, l: e.c.look.l } : nc.look
     e.c = nc
@@ -1349,7 +1396,7 @@ export class World {
           const midW = sl !== null && sr !== null ? (sl + Math.min(WORLD_W, sr)) / 2 : WORLD_W / 2
           e.vy = -200; e.vx = e.x < midW ? -150 : 150; return
         }
-        else if (!e.note) { e.age = e.life + 1; this.ev('splash.sink', [e], `${e.c.name}沉进了水里`, { from: e }); return }
+        else if (!e.note) { e.age = e.life + 1; this.recordGone(e, 'sank', `${e.c.name}扑通一声沉进了溪水里`, '🌊'); this.ev('splash.sink', [e], `${e.c.name}沉进了水里`, { from: e }); return }
       }
       if (e.y >= floor) {
         e.y = floor
@@ -1536,6 +1583,7 @@ export class World {
         })),
       diary: this.diary.slice(-200),
       codex: this.codex,
+      gone: this.gone.slice(-80),
       duetPairs: [...this.duetPairs].slice(-200),
     }
   }
@@ -1548,6 +1596,9 @@ export class World {
     if (d.season) w.season = d.season
     if (Array.isArray(d.duetPairs)) {
       for (const k of d.duetPairs) if (typeof k === 'string') w.duetPairs.add(k)
+    }
+    if (Array.isArray(d.gone)) {
+      w.gone = d.gone.slice(-80)
     }
     const idMap = new Map<number, number>()
     const rawEnts = Array.isArray(d.ents) ? d.ents : []
