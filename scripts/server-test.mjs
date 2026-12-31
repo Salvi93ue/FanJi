@@ -496,12 +496,20 @@ test('用户名注册、可选邮箱绑定、密码重置和隔离的管理员�
   assert.deepEqual((await adminRequest('users?page=2')).json.rows, [])
   const readFeedback = async () => (await adminRequest('feedback')).json.rows.find(record => record.id === fb.id)
   const statusPath = `feedback/${fb.id}/status`
-  assert.deepEqual(Object.keys(await readFeedback()).sort(), ['adminReply', 'category', 'content', 'createdAt', 'emailed', 'id', 'processedAt'])
+  assert.deepEqual(Object.keys(await readFeedback()).sort(), ['adminReply', 'category', 'content', 'createdAt', 'emailed', 'id', 'images', 'processedAt'])
   assert.equal((await readFeedback()).processedAt, null)
+  const stats1 = await adminRequest('stats')
+  assert.equal(stats1.status, 200)
+  assert.equal(stats1.json.pendingFeedbacks, 1)
+  assert.equal((await adminRequest('feedback?status=pending')).json.total, 1)
+  assert.equal((await adminRequest('feedback?status=done')).json.total, 0)
+  assert.equal((await adminRequest('feedback?status=invalid')).status, 400)
   assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: true, content: '不允许修改' } })).status, 400)
   assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: true, reply: 'a'.repeat(301) } })).status, 400)
   assert.equal((await adminRequest(statusPath, { method: 'DELETE' })).status, 404)
   assert.equal((await adminRequest(statusPath, { method: 'PATCH', body: { processed: true, reply: '已修复该问题，谢谢反馈！' } })).status, 200)
+  assert.equal((await adminRequest('feedback?status=pending')).json.total, 0)
+  assert.equal((await adminRequest('feedback?status=done')).json.total, 1)
   const processed = await readFeedback()
   assert.ok(processed.processedAt > 0)
   assert.equal(processed.content, '隔离库中的反馈正文')
@@ -530,6 +538,16 @@ test('用户名注册、可选邮箱绑定、密码重置和隔离的管理员�
   const newAdmin = await adminLogin(reset.password)
   assert.equal(newAdmin.status, 200)
   assert.equal((await call('admin-session', 'DELETE', undefined, newAdmin.json.token)).status, 200)
+
+  // 已验证账号自助换绑新邮箱（需原密码 + 新邮箱验证码）
+  const firstBind = await withCaptcha('email-bind-code', { email: 'user_v1@example.com', password }, registered.json.token)
+  assert.equal(firstBind.status, 200)
+  assert.equal((await post('email-bind', { email: 'user_v1@example.com', password, code: mailbox.get('user_v1@example.com') }, registered.json.token)).status, 200)
+  assert.equal((await withCaptcha('email-bind-code', { email: 'user_v1@example.com', password }, registered.json.token)).status, 409)
+  const rebind = await withCaptcha('email-bind-code', { email: 'user_v2@example.com', password }, registered.json.token)
+  assert.equal(rebind.status, 200)
+  assert.equal((await post('email-bind', { email: 'user_v2@example.com', password, code: mailbox.get('user_v2@example.com') }, registered.json.token)).status, 200)
+  assert.equal((await call('me', 'GET', undefined, registered.json.token)).json.user.email, 'user_v2@example.com')
 
   deliveryFails = true
   const failedAccount = 'failed@example.com'

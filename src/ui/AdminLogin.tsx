@@ -1,36 +1,46 @@
 import { useCallback, useEffect, useState } from 'react'
 
 type UserRow = { id: string; username: string; hasPhone: boolean; hasEmail: boolean; emailVerified: boolean; createdAt: number }
-type FeedbackRow = { id: string; category: string; content: string; emailed: boolean; createdAt: number; processedAt: number | null; adminReply: string }
+type FeedbackRow = { id: string; category: string; content: string; emailed: boolean; createdAt: number; processedAt: number | null; adminReply: string; images?: string[] }
+type AdminStats = { totalUsers: number; totalFeedbacks: number; pendingFeedbacks: number; recent7dFeedbacks: number; emailedFeedbacks: number }
 type PageData = { rows: UserRow[] | FeedbackRow[]; total: number; page: number; size: number }
 const dateTime = (ts: number) => new Date(ts).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
 const fbCategory: Record<string, string> = { suggestion: '建议', bug: '问题', other: '其他' }
 
 function AdminData({ token, onExpire }: { token: string; onExpire: () => void }) {
   const [kind, setKind] = useState<'feedback' | 'users'>('feedback')
+  const [fbFilter, setFbFilter] = useState<'all' | 'pending' | 'done'>('all')
   const [page, setPage] = useState(1)
   const [version, setVersion] = useState(0)
   const [data, setData] = useState<PageData | null>(null)
+  const [stats, setStats] = useState<AdminStats | null>(null)
   const [error, setError] = useState('')
   const [updating, setUpdating] = useState(false)
   const [replies, setReplies] = useState<Record<string, string>>({})
+  const [openImgs, setOpenImgs] = useState<Record<string, boolean>>({})
   useEffect(() => {
     const controller = new AbortController()
     setData(null); setError('')
     void (async () => {
       try {
-        const r = await fetch(`/api/admin/${kind}?page=${page}`, {
-          redirect: 'error', cache: 'no-store', signal: controller.signal, headers: { authorization: `Bearer ${token}` } })
-        if (r.status === 401) { if (!controller.signal.aborted) onExpire(); return }
+        const qs = kind === 'feedback' ? `page=${page}&status=${fbFilter}` : `page=${page}`
+        const [r, sr] = await Promise.all([
+          fetch(`/api/admin/${kind}?${qs}`, {
+            redirect: 'error', cache: 'no-store', signal: controller.signal, headers: { authorization: `Bearer ${token}` } }),
+          fetch('/api/admin/stats', {
+            redirect: 'error', cache: 'no-store', signal: controller.signal, headers: { authorization: `Bearer ${token}` } }),
+        ])
+        if (r.status === 401 || sr.status === 401) { if (!controller.signal.aborted) onExpire(); return }
         const result = await r.json()
         if (!r.ok) throw new Error(result.error || '读取失败')
+        if (sr.ok) { const st = await sr.json(); if (!controller.signal.aborted) setStats(st) }
         if (!controller.signal.aborted) setData(result)
       } catch (e) {
         if (!controller.signal.aborted) setError(e instanceof Error ? e.message : '读取失败')
       }
     })()
     return () => controller.abort()
-  }, [token, kind, page, version, onExpire])
+  }, [token, kind, fbFilter, page, version, onExpire])
 
   const updateStatus = async (row: FeedbackRow) => {
     setUpdating(true); setError('')
@@ -52,9 +62,26 @@ function AdminData({ token, onExpire }: { token: string; onExpire: () => void })
   const changePage = (next: number) => { setData(null); setPage(next) }
   const changeKind = (next: 'feedback' | 'users') => { if (kind !== next) { setData(null); setPage(1); setKind(next) } }
   return <div className="paper auth-card">
-    <div className="row" aria-label="管理列表">
-      <button type="button" className="btn" disabled={updating} aria-pressed={kind === 'feedback'} onClick={() => changeKind('feedback')}>用户反馈</button>
-      <button type="button" className="btn" disabled={updating} aria-pressed={kind === 'users'} onClick={() => changeKind('users')}>账号概况</button>
+    {stats && (
+      <div className="row" style={{ gap: '.6rem', flexWrap: 'wrap', marginBottom: '.65rem', paddingBottom: '.55rem', borderBottom: '1px solid var(--line)' }}>
+        <span className="tag">账号总数：{stats.totalUsers}</span>
+        <span className="tag">反馈总数：{stats.totalFeedbacks}</span>
+        <span className="tag">待处理：{stats.pendingFeedbacks}</span>
+        <span className="tag">近 7 天新增：{stats.recent7dFeedbacks}</span>
+      </div>
+    )}
+    <div className="row" aria-label="管理列表" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '.4rem' }}>
+      <div className="row">
+        <button type="button" className="btn" disabled={updating} aria-pressed={kind === 'feedback'} onClick={() => changeKind('feedback')}>用户反馈</button>
+        <button type="button" className="btn" disabled={updating} aria-pressed={kind === 'users'} onClick={() => changeKind('users')}>账号概况</button>
+      </div>
+      {kind === 'feedback' && (
+        <div className="seg" role="group" aria-label="按处理状态筛选">
+          {([['all', '全部'], ['pending', '待处理'], ['done', '已处理']] as const).map(([k, label]) => (
+            <button key={k} type="button" disabled={updating} aria-pressed={fbFilter === k} onClick={() => { if (fbFilter !== k) { setData(null); setPage(1); setFbFilter(k) } }}>{label}</button>
+          ))}
+        </div>
+      )}
     </div>
     <p className="hint">反馈正文可能包含用户自行填写的个人信息，请勿外传。时间使用北京时间。</p>
     {error && <p className="err" role="alert">{error}</p>}
@@ -64,6 +91,22 @@ function AdminData({ token, onExpire }: { token: string; onExpire: () => void })
       <strong>{fbCategory[row.category] || '反馈'} · {row.id}</strong>
       <p className="hint">{dateTime(row.createdAt)} · {row.emailed ? 'SMTP 已接收' : '未标记已发送'} · {row.processedAt ? `已处理 ${dateTime(row.processedAt)}` : '待处理'}</p>
       <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.content}</p>
+      {row.images && row.images.length > 0 && (
+        <div style={{ marginBottom: '.5rem' }}>
+          <button type="button" className="btn ghost sm" onClick={() => setOpenImgs(prev => ({ ...prev, [row.id]: !prev[row.id] }))}>
+            {openImgs[row.id] ? '收起附图' : `查看附图（${row.images.length} 张）`}
+          </button>
+          {openImgs[row.id] && (
+            <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap', marginTop: '.45rem' }}>
+              {row.images.map((src, i) => (
+                <a key={i} href={src} target="_blank" rel="noopener noreferrer">
+                  <img src={src} alt={`反馈附图 ${i + 1}`} style={{ maxWidth: 220, maxHeight: 160, borderRadius: 6, border: '1px solid var(--line)' }} />
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {row.processedAt && row.adminReply && (
         <p className="hint" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>处理回复：{row.adminReply}</p>
       )}

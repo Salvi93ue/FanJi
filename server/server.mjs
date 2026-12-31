@@ -191,10 +191,17 @@ export function createFanjiServer(opts = {}) {
             return send(res, 401, { error: '管理员会话无效，请重新登录' })
           }
           const kind = parts[2]
+          if (parts.length === 3 && kind === 'stats' && req.method === 'GET') {
+            return send(res, 200, db.adminStats())
+          }
           if (parts.length === 3 && (kind === 'users' || kind === 'feedback') && req.method === 'GET') {
             const page = Number(url.searchParams.get('page') || '1')
             if (!Number.isInteger(page) || page < 1 || page > 100000) return send(res, 400, { error: '页码无效' })
-            return send(res, 200, db.adminPage(kind, page, 20))
+            const status = url.searchParams.get('status') || 'all'
+            if (kind === 'feedback' && !['all', 'pending', 'done'].includes(status)) {
+              return send(res, 400, { error: '筛选状态无效' })
+            }
+            return send(res, 200, db.adminPage(kind, page, 20, status))
           }
           if (kind === 'feedback' && parts.length === 5 && parts[4] === 'status' && okId(parts[3]) && req.method === 'PATCH') {
             const b = await readBody(req, 4096)
@@ -234,12 +241,13 @@ export function createFanjiServer(opts = {}) {
           }
           if (['email-bind-code', 'password-reset-code'].includes(parts[2]) && req.method === 'POST') {
             const binding = parts[2] === 'email-bind-code'
-            if (binding && (!auth || auth.emailVerified)) return send(res, auth ? 409 : 401, { error: auth ? '此账号已绑定邮箱' : '请先登录' })
+            if (binding && !auth) return send(res, 401, { error: '请先登录' })
             if (!limit('code:' + ip, 20, 10 * 60e3)) return send(res, 429, { error: '发送验证码过于频繁，请稍后再试' })
             const b = await readBody(req, 8e3)
             const email = registrationEmail(b?.email)
             const username = typeof b?.username === 'string' ? b.username.trim().slice(0, 254) : ''
             if (!email || (!binding && !username)) return send(res, 400, { error: '请填写正确的邮箱及账号信息' })
+            if (binding && auth.emailVerified && auth.email === email) return send(res, 409, { error: '该邮箱已是当前已验证邮箱' })
             if (!registrationMailer.configured()) return send(res, 503, { error: '邮箱验证码服务暂不可用，请稍后再试' })
             if (!consumeCaptcha(b.captchaId, b.captchaCode)) {
               return send(res, 400, { error: '图形验证码不正确或已过期，请刷新后重试' })

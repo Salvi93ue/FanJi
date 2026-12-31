@@ -224,7 +224,7 @@ export function openFanjiDb(dataDir) {
     getUserByLogin: db.prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE OR phone = ?'),
     getUserAuth: db.prepare('SELECT * FROM users WHERE id = ?'),
     getVerifiedOwner: db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE AND email = ? AND email_verified_at IS NOT NULL'),
-    bindVerifiedEmail: db.prepare('UPDATE users SET email = ?, email_verified_at = ?, updated_at = ? WHERE id = ? AND email_verified_at IS NULL AND pass_hash = ?'),
+    bindVerifiedEmail: db.prepare('UPDATE users SET email = ?, email_verified_at = ?, updated_at = ? WHERE id = ? AND pass_hash = ?'),
     resetVerifiedPassword: db.prepare('UPDATE users SET pass_hash = ?, updated_at = ? WHERE id = ? AND email = ? AND email_verified_at IS NOT NULL'),
     deleteUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     getUserById: db.prepare('SELECT id, username, display_name, email, phone, created_at, updated_at FROM users WHERE id = ?'),
@@ -275,9 +275,21 @@ export function openFanjiDb(dataDir) {
       FROM users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
     `),
     listAdminFeedback: db.prepare(`
-      SELECT id, category, content, emailed, created_at AS createdAt, processed_at AS processedAt, admin_reply AS adminReply
+      SELECT id, category, content, images_json AS imagesJson, emailed, created_at AS createdAt, processed_at AS processedAt, admin_reply AS adminReply
       FROM feedbacks ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
     `),
+    listAdminFeedbackPending: db.prepare(`
+      SELECT id, category, content, images_json AS imagesJson, emailed, created_at AS createdAt, processed_at AS processedAt, admin_reply AS adminReply
+      FROM feedbacks WHERE processed_at IS NULL ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
+    `),
+    listAdminFeedbackDone: db.prepare(`
+      SELECT id, category, content, images_json AS imagesJson, emailed, created_at AS createdAt, processed_at AS processedAt, admin_reply AS adminReply
+      FROM feedbacks WHERE processed_at IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
+    `),
+    countFeedbacksPending: db.prepare('SELECT COUNT(*) AS n FROM feedbacks WHERE processed_at IS NULL'),
+    countFeedbacksDone: db.prepare('SELECT COUNT(*) AS n FROM feedbacks WHERE processed_at IS NOT NULL'),
+    countFeedbacksRecent: db.prepare('SELECT COUNT(*) AS n FROM feedbacks WHERE created_at >= ?'),
+    countFeedbacksEmailed: db.prepare('SELECT COUNT(*) AS n FROM feedbacks WHERE emailed = 1'),
     listUserFeedbacks: db.prepare(`
       SELECT id, category, content, created_at AS createdAt, processed_at AS processedAt, admin_reply AS adminReply
       FROM feedbacks WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 50
@@ -386,7 +398,7 @@ export function openFanjiDb(dataDir) {
 
     async verifyEmailBindingPassword(userId, password) {
       const row = st.getUserAuth.get(userId)
-      return row && !row.email_verified_at && typeof password === 'string' && password.length <= 128
+      return row && typeof password === 'string' && password.length <= 128
         && await verifyPassword(password, row.pass_hash) ? row.pass_hash : ''
     },
 
@@ -582,7 +594,18 @@ export function openFanjiDb(dataDir) {
       st.markFeedbackEmailed.run(id)
     },
 
-    adminPage(kind, page, size) {
+    adminStats() {
+      const weekAgo = Date.now() - 7 * 864e5
+      return {
+        totalUsers: st.countUsers.get().n,
+        totalFeedbacks: st.countFeedbacks.get().n,
+        pendingFeedbacks: st.countFeedbacksPending.get().n,
+        recent7dFeedbacks: st.countFeedbacksRecent.get(weekAgo).n,
+        emailedFeedbacks: st.countFeedbacksEmailed.get().n,
+      }
+    },
+
+    adminPage(kind, page, size, statusFilter = 'all') {
       const offset = (page - 1) * size
       if (kind === 'users') {
         const rows = st.listAdminUsers.all(size, offset).map(row => ({ ...row,
@@ -591,8 +614,36 @@ export function openFanjiDb(dataDir) {
         }))
         return { rows, total: st.countUsers.get().n, page, size }
       }
-      const rows = st.listAdminFeedback.all(size, offset).map(row => ({ ...row, emailed: row.emailed === 1 }))
-      return { rows, total: st.countFeedbacks.get().n, page, size }
+      const query = statusFilter === 'pending'
+        ? st.listAdminFeedbackPending
+        : statusFilter === 'done'
+          ? st.listAdminFeedbackDone
+          : st.listAdminFeedback
+      const total = statusFilter === 'pending'
+        ? st.countFeedbacksPending.get().n
+        : statusFilter === 'done'
+          ? st.countFeedbacksDone.get().n
+          : st.countFeedbacks.get().n
+      const rows = query.all(size, offset).map(row => {
+        let images = []
+        try {
+          const parsed = JSON.parse(row.imagesJson || '[]')
+          if (Array.isArray(parsed)) {
+            images = parsed.filter(u => typeof u === 'string' && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(u)).slice(0, 3)
+          }
+        } catch {}
+        return {
+          id: row.id,
+          category: row.category,
+          content: row.content,
+          emailed: row.emailed === 1,
+          createdAt: row.createdAt,
+          processedAt: row.processedAt,
+          adminReply: row.adminReply || '',
+          images,
+        }
+      })
+      return { rows, total, page, size }
     },
 
     listUserFeedbacks(userId) {

@@ -744,12 +744,17 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
               <button type="button" className="btn ghost sm" onClick={() => { void authLogout(false).then(() => { setAuthUser(null); setCloudMeta(null); setAuthNote({ ok: true, text: '已退出名印，本机纸笺与纸庭都完好留着。' }) }) }}>退出名印</button>
             </div>
             <div className="field" style={{ marginTop: '.7rem' }}>
-              {authUser.emailVerified ? <p className="hint">找回密码邮箱已验证。</p> : bindingEmail ? (
+              {bindingEmail ? (
                 <EmailAccess mode="bind" onClose={() => setBindingEmail(false)} onDone={() => {
                   setBindingEmail(false)
                   setAuthNote({ ok: true, text: '邮箱已验证并绑定，可用于找回密码。' })
                   void authMe().then(result => { if (result) setAuthUser(result.user) })
                 }} />
+              ) : authUser.emailVerified ? (
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="hint" style={{ margin: 0 }}>找回密码邮箱已验证。</span>
+                  <button className="btn ghost sm" type="button" onClick={() => setBindingEmail(true)}>更换绑定邮箱</button>
+                </div>
               ) : <button className="btn ghost sm" type="button" onClick={() => setBindingEmail(true)}>绑定找回密码邮箱（可选）</button>}
             </div>
             <div className="field" style={{ marginTop: '.7rem' }}>
