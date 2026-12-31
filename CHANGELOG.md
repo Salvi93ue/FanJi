@@ -17,6 +17,14 @@
 
 ## 2026-12-31 · 狂想创新、大模型接入与体验运维升级（独立提交）
 
+### 31. 全站东方纸艺动效、微交互与 Hero 画布点击彩蛋升级
+- **提交**：`5ec88bc` — `feat(ui): add oriental paper-craft micro-interactions, scroll reveal and interactive hero`
+- **变更内容**：
+  - 新增 `src/polish.css` 独立动效与微交互层：顶部极细朱砂阅读进度丝线、顶栏磨砂宣纸玻璃态与悬停下划线、路由切换宣纸展平入场、全站交错滚动浮现（Scroll Reveal）、纸卡悬停折影与柔光扫面、朱砂主按钮触感回弹与微光扫过、印章盖印微动、弹窗柔顺入场，并完整兼容 `data-motion="reduce"` 与系统 `prefers-reduced-motion`。
+  - `src/pages/Home.tsx`：首页 Hero 画布新增**轻点任意处绽放纸屑星屑、轻触中央千纸鹤振翅加速与金光晕环**交互彩蛋；试玩区顶部新增 4 枚能力指标徽章（6,386 词汇 / 321 物象 / 141 折法 / 344 条反应规则）。
+- **涉及文件**：`src/polish.css`、`src/App.tsx`、`src/pages/Home.tsx`
+- **单点回退**：`git revert 5ec88bc`
+
 ### 30. 新增「生态瓶 · 去向录」：记录生灵消失原因并支持一键再折回来
 - **提交**：`5d71401` — `feat(garden): add terrarium GoneRecord log and UI modal with 1-click refold`
 - **变更内容**：
