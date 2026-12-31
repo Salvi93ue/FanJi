@@ -106,21 +106,37 @@ export function strokeD(p: number[]): string {
   return d
 }
 
-/** 一条笔画拆成可绘制的 path（有压感时切成小段，让墨迹有轻重） */
-export function strokePaths(s: DrawStroke): { d: string; w: number }[] {
+/** 一条笔画拆成可绘制的 path：融合硬件压感与行笔速度，呈现起笔顿挫、收笔提锋与宣纸枯笔飞白 */
+export function strokePaths(s: DrawStroke): { d: string; w: number; op: number }[] {
   const n = s.p.length / 2
-  if (!s.pr || s.pr.length !== n) return [{ d: strokeD(s.p), w: s.w }]
-  const out: { d: string; w: number }[] = []
-  const step = 4
+  if (n <= 2) return [{ d: strokeD(s.p), w: s.w, op: 1 }]
+  const hasPr = !!(s.pr && s.pr.length === n)
+  const out: { d: string; w: number; op: number }[] = []
+  const step = 3
   for (let i = 0; i < n - 1; i += step) {
     const j = Math.min(n - 1, i + step)
     const pts = s.p.slice(i * 2, (j + 1) * 2)
-    let sum = 0
-    for (let k = i; k <= j; k++) sum += s.pr[k]
-    const avg = sum / (j - i + 1)
-    out.push({ d: strokeD(pts), w: r1(Math.max(1.2, s.w * (0.55 + 0.9 * avg))) })
+    // 计算该段平均采样间距（近似行笔速度：间距越大行笔越快，越容易出枯笔飞白）
+    let distSum = 0
+    for (let k = i; k < j; k++) {
+      distSum += Math.hypot(s.p[(k + 1) * 2] - s.p[k * 2], s.p[(k + 1) * 2 + 1] - s.p[k * 2 + 1])
+    }
+    const speed = distSum / Math.max(1, j - i)
+    const speedFactor = Math.max(0.56, Math.min(1.18, 1.16 - (speed - 4) * 0.014))
+    // 起笔顿挫（首段微厚）与收笔提锋（末段略收尖）
+    const taper = i === 0 ? 1.08 : j === n - 1 ? 0.78 : 1
+    let prFactor = 1
+    if (hasPr) {
+      let sum = 0
+      for (let k = i; k <= j; k++) sum += s.pr![k]
+      prFactor = 0.62 + 0.78 * (sum / (j - i + 1))
+    }
+    const w = r1(Math.max(1.1, s.w * speedFactor * taper * prFactor))
+    // 行笔极快时降低少许墨色不透明度，模拟宣纸枯笔飞白
+    const op = speed > 22 ? Math.max(0.62, r1(1 - (speed - 22) * 0.012)) : 1
+    out.push({ d: strokeD(pts), w, op })
   }
-  return out.length ? out : [{ d: strokeD(s.p), w: s.w }]
+  return out.length ? out : [{ d: strokeD(s.p), w: s.w, op: 1 }]
 }
 
 const segDist = (x: number, y: number, x1: number, y1: number, x2: number, y2: number) => {

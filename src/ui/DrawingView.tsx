@@ -40,6 +40,7 @@ export function DrawingView({ drawing, className, replayable = true, animate = f
                 d={p.d}
                 stroke={g.c}
                 strokeWidth={p.w}
+                strokeOpacity={p.op}
                 fill="none"
                 strokeLinecap="round"
                 strokeLinejoin="round"

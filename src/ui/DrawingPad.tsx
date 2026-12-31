@@ -268,10 +268,10 @@ export function DrawingPad({ value, onChange, paper, className }: {
           style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'eraser' ? 'cell' : 'crosshair' }}
         >
           {strokes.map((s, i) => strokePaths(s).map((p, j) => (
-            <path key={i + '-' + j} d={p.d} stroke={s.c} strokeWidth={p.w} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path key={i + '-' + j} d={p.d} stroke={s.c} strokeWidth={p.w} strokeOpacity={p.op} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           )))}
           {live && strokePaths(live).map((p, j) => (
-            <path key={'live-' + j} d={p.d} stroke={live.c} strokeWidth={p.w} fill="none" strokeLinecap="round" strokeLinejoin="round" opacity={0.9} />
+            <path key={'live-' + j} d={p.d} stroke={live.c} strokeWidth={p.w} strokeOpacity={p.op * 0.9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           ))}
         </svg>
         {!strokes.length && !live && <div className="hint">在这里写字，或者随手画点什么</div>}
