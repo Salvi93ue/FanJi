@@ -2,6 +2,8 @@
 // 每行：key|名字/同义词|身体|外观|h,s,l|移动|体型|标签|吃什么|释放什么
 // 标签决定反应。新加一种东西只需一行，反应全部由标签推导，不需要写剧本。
 import type { Concept, Element, Look, Move } from './types'
+import { EXTRA_RAW, EXTRA_SYNONYMS_A } from './lexiconExtra'
+import { EXTRA_SYNONYMS_B } from './lexiconExtra2'
 
 const RAW = `
 dog|小狗/狗/狗狗/汪汪/小狗狗/柴犬/柯基|quad|ear=floppy tail=curl|30,45,62|walk|2|animal mammal dog playful loyal fear_thunder warm_blood|bone meat|sound
@@ -346,7 +348,9 @@ export const LEX: Record<string, Concept> = {}
 export const WORDS: [string, string][] = [] // [词, key] 按长度降序
 
 const seenWords = new Set<string>()
-for (const line of RAW.trim().split('\n')) {
+const allRawLines = [...RAW.trim().split('\n'), ...EXTRA_RAW.trim().split('\n')]
+for (const line of allRawLines) {
+  if (!line.trim()) continue
   const [key, names, body, look, hsl, move, size, tags, eats, emits] = line.split('|')
   const nm = names.split('/')
   LEX[key] = {
@@ -358,10 +362,12 @@ for (const line of RAW.trim().split('\n')) {
     if (!seenWords.has(w)) { seenWords.add(w); WORDS.push([w, key]) }
   }
 }
-for (const [key, list] of Object.entries(EXTRA_SYNONYMS)) {
-  if (!LEX[key]) continue
-  for (const w of list) {
-    if (!seenWords.has(w)) { seenWords.add(w); WORDS.push([w, key]) }
+for (const dict of [EXTRA_SYNONYMS, EXTRA_SYNONYMS_A, EXTRA_SYNONYMS_B]) {
+  for (const [key, list] of Object.entries(dict)) {
+    if (!LEX[key]) continue
+    for (const w of list) {
+      if (!seenWords.has(w)) { seenWords.add(w); WORDS.push([w, key]) }
+    }
   }
 }
 WORDS.sort((a, b) => b[0].length - a[0].length)
