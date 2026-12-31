@@ -17,6 +17,29 @@
 
 ## 2026-12-31 · 狂想创新、大模型接入与体验运维升级（独立提交）
 
+### 13. 湿纸晕墨水痕与昼夜动态定向纸影
+- **提交**：`172ecc3` — `feat(render): add wet-paper ink bloom stains and dynamic day-night directional shadows`
+- **变更内容**：
+  - 下雨或处于温泉雾气场景时，宣纸背景自动生成毛细边缘晕染水痕，雨停后随时间自然风干消退（上限 18 枚，稳跑 60fps）。
+  - 折纸地面阴影接入昼夜太阳/月光角度（`shadowSkew`），清晨、正午、黄昏与夜晚呈现出不同倾角与长度的柔和纸影。
+- **涉及文件**：`src/engine/render.ts`
+- **单点回退**：`git revert 172ecc3`
+
+### 12. 一庭一曲 · 纯 WebAudio 马尔可夫五声生成式纸庭配乐
+- **提交**：`cd2eba7` — `feat(audio): add Markov pentatonic generative garden soundtrack via WebAudio`
+- **变更内容**：
+  - 新增纯 WebAudio 一阶马尔可夫链五声音阶即兴作曲引擎 `gardenMusic`（零音频素材文件，按场景、昼夜、降雨与院内折物平均情绪自动调节音区、留白与节拍）。
+  - 纸庭右上角雅集抽屉新增「♪ 五声生成配乐」独立开关，离开纸庭或静音时自动清空调度定时器。
+- **涉及文件**：`src/sfx.ts`、`src/ui/GardenView.tsx`
+- **单点回退**：`git revert cd2eba7`
+
+### 11. 手绘速度压感与宣纸枯笔飞白
+- **提交**：`fe92324` — `feat(drawing): add velocity-sensitive brush width and rice-paper dry-brush feibai`
+- **变更内容**：
+  - `strokePaths` 融合硬件压感与指针采样间距（行笔速度），实现起笔顿挫、收笔提锋与高速行笔时的宣纸枯笔飞白透明效果，兼容所有历史手绘存档。
+- **涉及文件**：`src/drawing.ts`、`src/ui/DrawingPad.tsx`、`src/ui/DrawingView.tsx`
+- **单点回退**：`git revert fe92324`
+
 ### 10. 邮箱自助换绑与管理台统计/筛选/附图预览
 - **提交**：`c18ed97` — `feat(ops): add verified email rebind, admin stats overview, status filter and screenshot preview`
 - **变更内容**：
