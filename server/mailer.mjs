@@ -162,5 +162,18 @@ export function createRegistrationMailer(env = process.env, transport = smtpSend
         return false
       }
     },
+    async sendLetterNotice(to) {
+      if (!configured()) return false
+      try {
+        const mime = buildFeedbackMime({
+          from: user, to, fromName: '凡几 · 纸庭信使', subject: '凡几 · 你的纸庭来了一封新信',
+          text: '你的凡几纸庭收到了一封新来信（为保护端到端隐私，本邮件不包含任何正文或折物内容）。请前往 https://fanji.fun 查收。',
+        })
+        await transport({ host, port, user, pass, from: user, to, mime })
+        return true
+      } catch {
+        return false
+      }
+    },
   }
 }

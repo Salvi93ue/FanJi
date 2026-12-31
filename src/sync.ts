@@ -70,6 +70,7 @@ export interface AuthUser {
   displayName: string
   email?: string | null
   emailVerified?: boolean
+  notifyMail?: boolean
   phone?: string | null
   createdAt: number
 }
@@ -156,6 +157,17 @@ export async function authLogout(clearLocal = false) {
     save()
   }
   notice('已退出名印，本机数据保留')
+}
+
+export async function updateNotifyMail(enabled: boolean): Promise<boolean> {
+  const r = await fetch(`${apiBase()}/api/auth/me`, {
+    method: 'PATCH',
+    headers: authHeaders({ 'content-type': 'application/json' }),
+    body: JSON.stringify({ notifyMail: enabled }),
+  })
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(d.error || '更新邮件提醒设置失败')
+  return !!d.notifyMail
 }
 
 export async function authMe(): Promise<{ user: AuthUser; backup: { revision: number; updatedAt: number } | null } | null> {

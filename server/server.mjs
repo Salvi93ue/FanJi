@@ -313,12 +313,17 @@ export function createFanjiServer(opts = {}) {
             if (req.method === 'GET') {
               const bk = db.getBackup(auth.id)
               return send(res, 200, {
-                user: { id: auth.id, username: auth.username, displayName: auth.displayName, email: auth.email, emailVerified: auth.emailVerified, phone: auth.phone, createdAt: auth.createdAt },
+                user: { id: auth.id, username: auth.username, displayName: auth.displayName, email: auth.email, emailVerified: auth.emailVerified, notifyMail: auth.notifyMail, phone: auth.phone, createdAt: auth.createdAt },
                 backup: bk ? { revision: bk.revision, updatedAt: bk.updatedAt, schemaVer: bk.schemaVer } : null,
               })
             }
             if (req.method === 'PATCH') {
               const b = await readBody(req, 8e3)
+              if (typeof b.notifyMail === 'boolean') {
+                const nr = db.setNotifyMail(auth.id, b.notifyMail)
+                if (nr.error) return send(res, nr.status, { error: nr.error })
+                if (b.displayName === undefined) return send(res, 200, { ok: true, notifyMail: nr.notifyMail })
+              }
               const r = db.updateDisplayName(auth.id, b.displayName)
               return r.error ? send(res, r.status, { error: r.error }) : send(res, 200, { user: r.user })
             }
@@ -360,6 +365,11 @@ export function createFanjiServer(opts = {}) {
             if (!chk.ok) return send(res, chk.status, { error: chk.error })
             const mid = typeof b.clientMsgId === 'string' && okId(b.clientMsgId) ? b.clientMsgId : null
             const r = db.postMail({ pactId, from: b.from, data: b.data, clientMsgId: mid })
+            if (!r.error && !r.dedup && registrationMailer.configured()) {
+              for (const to of db.listNotifiableMembers(pactId, auth?.id || null)) {
+                if (limit(`letter-notice:${to}`, 1, 3600e3)) void registrationMailer.sendLetterNotice(to)
+              }
+            }
             return send(res, r.status, r.error ? { error: r.error } : { seq: r.seq, dedup: !!r.dedup })
           }
           if (req.method === 'GET') {

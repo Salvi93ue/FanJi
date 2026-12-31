@@ -549,6 +549,12 @@ test('用户名注册、可选邮箱绑定、密码重置和隔离的管理员�
   assert.equal((await post('email-bind', { email: 'user_v2@example.com', password, code: mailbox.get('user_v2@example.com') }, registered.json.token)).status, 200)
   assert.equal((await call('me', 'GET', undefined, registered.json.token)).json.user.email, 'user_v2@example.com')
 
+  // 已验证邮箱可开启「到信无正文邮件轻提醒」
+  const notifyOn = await call('me', 'PATCH', { notifyMail: true }, registered.json.token)
+  assert.equal(notifyOn.status, 200)
+  assert.equal(notifyOn.json.notifyMail, true)
+  assert.equal((await call('me', 'GET', undefined, registered.json.token)).json.user.notifyMail, true)
+
   deliveryFails = true
   const failedAccount = 'failed@example.com'
   const failed = await withCaptcha('email-bind-code', { email: failedAccount, password }, registered.json.token)

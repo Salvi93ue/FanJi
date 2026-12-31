@@ -7,9 +7,10 @@ import { PactPage } from './pages/Pact'
 import { Join, Receive, Play } from './pages/Other'
 import {
   startSync, onNotice, publicBase, setPublicBase, apiBase, setApiBase, ping, isLocalUrl,
-  authLogin, authLogout, authMe, pushCloudBackup, pullCloudBackup, fetchMyFeedbacks,
+  authLogin, authLogout, authMe, updateNotifyMail, pushCloudBackup, pullCloudBackup, fetchMyFeedbacks,
   type AuthUser,
 } from './sync'
+import { generateChineseMnemonic } from './mnemonic'
 import { normalizeSceneId } from './engine/scenes'
 import { AI_PRESETS, getAiConfig, setAiConfig, fetchAiStatus, testAiConnection, type AiConfig } from './ai'
 import { Help, AUTHOR_EMAIL } from './ui/Help'
@@ -501,6 +502,7 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
   const [bindingEmail, setBindingEmail] = useState(false)
   const [authNote, setAuthNote] = useState<{ ok: boolean; text: string } | null>(null)
   const [passphrase, setPassphrase] = useState('')
+  const [mnemonicCard, setMnemonicCard] = useState('')
   const [cloudBusy, setCloudBusy] = useState(false)
 
   // 灵思 AI 配置
@@ -751,15 +753,57 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
                   void authMe().then(result => { if (result) setAuthUser(result.user) })
                 }} />
               ) : authUser.emailVerified ? (
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="hint" style={{ margin: 0 }}>找回密码邮箱已验证。</span>
-                  <button className="btn ghost sm" type="button" onClick={() => setBindingEmail(true)}>更换绑定邮箱</button>
+                <div className="col" style={{ gap: '.35rem' }}>
+                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span className="hint" style={{ margin: 0 }}>找回密码邮箱已验证。</span>
+                    <button className="btn ghost sm" type="button" onClick={() => setBindingEmail(true)}>更换绑定邮箱</button>
+                  </div>
+                  <label className="row faint" style={{ cursor: 'pointer', fontSize: '.84rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={!!authUser.notifyMail}
+                      onChange={async e => {
+                        const next = e.target.checked
+                        try {
+                          const ok = await updateNotifyMail(next)
+                          setAuthUser(u => u ? { ...u, notifyMail: ok } : u)
+                          setAuthNote({ ok: true, text: ok ? '已开启到信轻提醒（仅通知有新信，绝不含正文，每小时最多 1 封）。' : '已关闭到信邮件提醒。' })
+                        } catch (ex) {
+                          setAuthNote({ ok: false, text: ex instanceof Error ? ex.message : '设置失败' })
+                        }
+                      }}
+                    />
+                    <span>到信无正文邮件轻提醒（每小时最多 1 封，零隐私泄露）</span>
+                  </label>
                 </div>
               ) : <button className="btn ghost sm" type="button" onClick={() => setBindingEmail(true)}>绑定找回密码邮箱（可选）</button>}
             </div>
             <div className="field" style={{ marginTop: '.7rem' }}>
-              <label htmlFor="cloud-pass">端到端加密云匣密语（服务端不可见，忘掉不可找回）</label>
-              <input id="cloud-pass" className="input" type="password" value={passphrase} onChange={e => setPassphrase(e.target.value)} placeholder="输入一句只有你记得的同步密语（≥4位）" />
+              <label htmlFor="cloud-pass">端到端加密云匣密语（服务端不可见；可用自设密语或 12 词中文助记词）</label>
+              <div className="row" style={{ gap: '.4rem' }}>
+                <input id="cloud-pass" className="input grow" type="password" value={passphrase} onChange={e => setPassphrase(e.target.value)} placeholder="输入同步密语（≥4位）或粘贴 12 词助记词" />
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  title="生成 12 个古风中文词作为云匣备用救命钥匙，请抄录保存"
+                  onClick={() => {
+                    const phrase = generateChineseMnemonic(12)
+                    setPassphrase(phrase)
+                    setMnemonicCard(phrase)
+                    toast('已生成 12 词中文纸签助记词，请务必复制或抄录保存')
+                  }}
+                >生成 12 词助记词</button>
+              </div>
+              {mnemonicCard && (
+                <div className="paper" style={{ marginTop: '.45rem', padding: '.65rem .75rem', borderColor: 'var(--zhu)' }}>
+                  <div className="faint" style={{ fontSize: '.78rem' }}>✦ 你的 12 词中文纸签助记词（抄录留底，可用于换设备解密云匣）：</div>
+                  <div style={{ fontFamily: 'var(--serif)', fontSize: '.96rem', margin: '.35rem 0', lineHeight: 1.65 }}>{mnemonicCard}</div>
+                  <div className="row" style={{ gap: '.4rem' }}>
+                    <button type="button" className="btn sm" onClick={() => { navigator.clipboard?.writeText(mnemonicCard); toast('12 词助记词已复制') }}>复制 12 词</button>
+                    <button type="button" className="btn ghost sm" onClick={() => setMnemonicCard('')}>我已记好，收起</button>
+                  </div>
+                </div>
+              )}
             </div>
             <div className="row" style={{ marginTop: '.55rem' }}>
               <button type="button" className="btn zhu sm" disabled={cloudBusy} onClick={() => void doCloudPush()}>{cloudBusy ? '加密处理中…' : '☁ 一键加密上传'}</button>

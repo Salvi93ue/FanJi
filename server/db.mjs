@@ -164,6 +164,7 @@ export function openFanjiDb(dataDir) {
   if (!userCols.has('email')) db.exec('ALTER TABLE users ADD COLUMN email TEXT')
   if (!userCols.has('phone')) db.exec('ALTER TABLE users ADD COLUMN phone TEXT')
   if (!userCols.has('email_verified_at')) db.exec('ALTER TABLE users ADD COLUMN email_verified_at INTEGER')
+  if (!userCols.has('notify_mail')) db.exec('ALTER TABLE users ADD COLUMN notify_mail INTEGER NOT NULL DEFAULT 0')
   const feedbackCols = new Set(db.prepare('PRAGMA table_info(feedbacks)').all().map(c => c.name))
   if (!feedbackCols.has('processed_at')) db.exec('ALTER TABLE feedbacks ADD COLUMN processed_at INTEGER')
   if (!feedbackCols.has('admin_reply')) db.exec("ALTER TABLE feedbacks ADD COLUMN admin_reply TEXT NOT NULL DEFAULT ''")
@@ -232,9 +233,15 @@ export function openFanjiDb(dataDir) {
     updUserName: db.prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?'),
     insSession: db.prepare('INSERT INTO sessions (token_hash, user_id, device_label, expires_at, created_at) VALUES (?, ?, ?, ?, ?)'),
     getSession: db.prepare(`
-      SELECT s.token_hash, s.user_id, s.expires_at, s.device_label, u.username, u.display_name, u.email, u.email_verified_at, u.phone, u.created_at AS user_created_at
+      SELECT s.token_hash, s.user_id, s.expires_at, s.device_label, u.username, u.display_name, u.email, u.email_verified_at, u.notify_mail, u.phone, u.created_at AS user_created_at
       FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ?
+    `),
+    updNotifyMail: db.prepare('UPDATE users SET notify_mail = ?, updated_at = ? WHERE id = ?'),
+    listNotifiableMembers: db.prepare(`
+      SELECT DISTINCT u.id, u.email
+      FROM pact_members pm JOIN users u ON u.id = pm.user_id
+      WHERE pm.pact_id = ? AND u.notify_mail = 1 AND u.email IS NOT NULL AND u.email_verified_at IS NOT NULL
     `),
     touchSession: db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?'),
     delSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
@@ -383,6 +390,7 @@ export function openFanjiDb(dataDir) {
         displayName: row.display_name,
         email: row.email || null,
         emailVerified: !!row.email_verified_at,
+        notifyMail: !!row.notify_mail,
         phone: row.phone || null,
         createdAt: row.user_created_at,
       }
@@ -429,6 +437,20 @@ export function openFanjiDb(dataDir) {
       st.updUserName.run(dn, Date.now(), userId)
       const row = st.getUserById.get(userId)
       return { status: 200, user: { id: row.id, username: row.username, displayName: row.display_name, email: row.email || null, phone: row.phone || null, createdAt: row.created_at } }
+    },
+
+    setNotifyMail(userId, enabled) {
+      const row = st.getUserAuth.get(userId)
+      if (!row) return { error: '账号不存在', status: 404 }
+      if (enabled && (!row.email || !row.email_verified_at)) {
+        return { error: '请先验证绑定邮箱后再开启到信邮件提醒', status: 400 }
+      }
+      st.updNotifyMail.run(enabled ? 1 : 0, Date.now(), userId)
+      return { status: 200, notifyMail: !!enabled }
+    },
+
+    listNotifiableMembers(pactId, excludeUserId = null) {
+      return st.listNotifiableMembers.all(pactId).filter(r => r.id !== excludeUserId).map(r => r.email)
     },
 
     // ---- 纸约共享密钥哈希鉴权与信箱（GET 只读不绑定，仅 POST 首次初始化） ----
