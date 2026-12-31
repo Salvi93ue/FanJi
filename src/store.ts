@@ -30,6 +30,34 @@ export interface ReplyBond {
   author: string
 }
 
+export interface BlindPromptRec {
+  id: string
+  kind: 'qa' | 'poem'
+  prompt: string
+  myAnswer?: string
+  peerAnswer?: string
+  createdAt: number
+}
+
+export interface JarRec {
+  id: string
+  title: string
+  from: 'me' | 'peer'
+  author: string
+  items: { text: string; phrase: string; drawnDay?: string }[]
+  createdAt: number
+}
+
+export interface WarmGiftRec {
+  id: string
+  from: 'me' | 'peer'
+  author: string
+  kind: 'stove' | 'tea' | 'lantern'
+  level: 1 | 2 | 3
+  createdAt: number
+  openedAt?: number
+}
+
 export interface PactRec {
   id: string; key: string; peer: string; peerId?: string
   kind: 'duo' | 'self' | 'demo'
@@ -46,6 +74,19 @@ export interface PactRec {
   peerWeather?: { k: string; at: number }
   /** 双人同庭合折信物纪念册（双方同步留存） */
   keepsakes?: KeepsakeRec[]
+  /** 同题盲答 & 双盲诗 */
+  blindPrompts?: BlindPromptRec[]
+  /** 早安纸条玻璃瓶 */
+  jars?: JarRec[]
+  /** 可自主点开的暖手小物（不点开绝不烘干对方院子的雨雪） */
+  warmGifts?: WarmGiftRec[]
+  /** 双方所在城市（仅选城市名，零 GPS 定位） */
+  myCity?: string
+  peerCity?: string
+  /** 见面愿望折页（必做 / 有空做 / 日常小事） */
+  wishlist?: { id: string; tier: 'must' | 'maybe' | 'daily'; text: string; done?: boolean }[]
+  /** 邮印簿选中的信封贴票 */
+  activeStamp?: string
 }
 
 export type NoteStatus = 'draft' | 'sent' | 'arrived' | 'opened' | 'released'

@@ -4,6 +4,7 @@ import {
   getAuthToken, setAuthToken, getBackupRev, setBackupRev, wipeLocalOnly,
   cleanMelody, cleanReplyBond,
   type NoteRec, type PactRec, type BoxRec, type KeepsakeRec, type ReplyBond,
+  type BlindPromptRec, type JarRec, type WarmGiftRec,
 } from './store'
 import { NUDGE_OF, WEATHER_OF } from './prompts'
 import { sealBox, openBox, sealMsg, openMsg, randKey, randCode, sha, pactProof } from './crypto'
@@ -239,6 +240,11 @@ type Msg =
   | { t: 'scene'; sceneId: SceneId }
   | { t: 'keepsake'; item: KeepsakeRec }
   | { t: 'coupon'; id: string; at: number }
+  | { t: 'blind'; id: string; kind: 'qa' | 'poem'; prompt: string; answer?: string; createdAt: number }
+  | { t: 'jar'; item: Omit<JarRec, 'from'> }
+  | { t: 'warm_gift'; item: Omit<WarmGiftRec, 'from'> }
+  | { t: 'city'; city: string }
+  | { t: 'wishlist'; items: NonNullable<PactRec['wishlist']> }
 export interface WireNote {
   id: string; text: string; phrase: string; paper: string; cover?: string
   unlockAt?: number; created: number; author: string; adventurous?: boolean
@@ -457,6 +463,87 @@ function handle(p: PactRec, from: string, m: Msg) {
       }
       break
     }
+    case 'blind': {
+      if (typeof m.id !== 'string' || typeof m.prompt !== 'string') break
+      if (!p.blindPrompts) p.blindPrompts = []
+      const ex = p.blindPrompts.find(x => x.id === m.id)
+      const ans = typeof m.answer === 'string' && m.answer.trim() ? m.answer.trim().slice(0, 200) : undefined
+      if (ex) {
+        if (ans) ex.peerAnswer = ans
+      } else {
+        p.blindPrompts.unshift({
+          id: m.id.slice(0, 32),
+          kind: m.kind === 'poem' ? 'poem' : 'qa',
+          prompt: m.prompt.slice(0, 80),
+          peerAnswer: ans,
+          createdAt: typeof m.createdAt === 'number' ? m.createdAt : Date.now(),
+        })
+        p.blindPrompts = p.blindPrompts.slice(0, 30)
+      }
+      save()
+      notice(ex?.myAnswer && ans ? `✨ 与 ${p.peer} 的「${ex.kind === 'poem' ? '双盲诗' : '同题盲答'}」已双双交卷，可以揭晓啦！` : `📜 ${p.peer} 递来一道${m.kind === 'poem' ? '双盲诗' : '同题盲答'}，等你写下你的那一半`)
+      break
+    }
+    case 'jar': {
+      if (!m.item || typeof m.item.id !== 'string' || !Array.isArray(m.item.items)) break
+      if (!p.jars) p.jars = []
+      if (p.jars.some(j => j.id === m.item.id)) break
+      const items = m.item.items
+        .filter(x => x && typeof x.text === 'string' && x.text.trim())
+        .slice(0, 30)
+        .map(x => ({ text: x.text.trim().slice(0, 120), phrase: String(x.phrase || '星星').slice(0, 16) }))
+      if (!items.length) break
+      p.jars.unshift({
+        id: m.item.id.slice(0, 32),
+        title: String(m.item.title || '早安纸条瓶').slice(0, 24),
+        from: 'peer',
+        author: String(m.item.author || p.peer).slice(0, 12),
+        items,
+        createdAt: typeof m.item.createdAt === 'number' ? m.item.createdAt : Date.now(),
+      })
+      p.jars = p.jars.slice(0, 12)
+      save()
+      notice(`🫙 ${p.peer} 寄来一罐「${p.jars[0].title}」（内含 ${items.length} 张小纸条，每天可摇出一只）`)
+      break
+    }
+    case 'warm_gift': {
+      if (!m.item || typeof m.item.id !== 'string') break
+      if (!p.warmGifts) p.warmGifts = []
+      if (p.warmGifts.some(g => g.id === m.item.id)) break
+      const kind = m.item.kind === 'tea' || m.item.kind === 'lantern' ? m.item.kind : 'stove'
+      const level = m.item.level === 3 ? 3 : m.item.level === 2 ? 2 : 1
+      p.warmGifts.unshift({
+        id: m.item.id.slice(0, 32),
+        from: 'peer',
+        author: String(m.item.author || p.peer).slice(0, 12),
+        kind,
+        level,
+        createdAt: typeof m.item.createdAt === 'number' ? m.item.createdAt : Date.now(),
+      })
+      p.warmGifts = p.warmGifts.slice(0, 20)
+      save()
+      notice(`🔥 ${p.peer} 送来一只未拆的暖手小物（不点开不会烘干你的雨雪）`)
+      break
+    }
+    case 'city': {
+      if (typeof m.city === 'string') { p.peerCity = m.city.trim().slice(0, 24); save() }
+      break
+    }
+    case 'wishlist': {
+      if (Array.isArray(m.items)) {
+        p.wishlist = m.items
+          .filter(x => x && typeof x.id === 'string' && typeof x.text === 'string' && x.text.trim())
+          .slice(0, 30)
+          .map(x => ({
+            id: x.id.slice(0, 24),
+            tier: x.tier === 'must' || x.tier === 'daily' ? x.tier : 'maybe',
+            text: x.text.trim().slice(0, 48),
+            done: !!x.done,
+          }))
+        save()
+      }
+      break
+    }
   }
 }
 
@@ -526,6 +613,32 @@ export function redeemCoupon(n: NoteRec) {
   save()
   const p = pactOf(n.pact)
   if (p) void send(p, { t: 'coupon', id: n.id, at })
+}
+
+export async function sendBlindPrompt(p: PactRec, item: BlindPromptRec) {
+  return send(p, { t: 'blind', id: item.id, kind: item.kind, prompt: item.prompt, answer: item.myAnswer, createdAt: item.createdAt })
+}
+
+export async function sendMorningJar(p: PactRec, item: JarRec) {
+  const { from: _, ...rest } = item
+  return send(p, { t: 'jar', item: rest })
+}
+
+export async function sendWarmGift(p: PactRec, item: WarmGiftRec) {
+  const { from: _, ...rest } = item
+  return send(p, { t: 'warm_gift', item: rest })
+}
+
+export async function sendCity(p: PactRec, city: string) {
+  p.myCity = city.trim().slice(0, 24)
+  save()
+  return send(p, { t: 'city', city: p.myCity })
+}
+
+export async function sendWishlist(p: PactRec, items: NonNullable<PactRec['wishlist']>) {
+  p.wishlist = items
+  save()
+  return send(p, { t: 'wishlist', items })
 }
 
 // ---------------- 纸匣 ----------------

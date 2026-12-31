@@ -5,12 +5,16 @@ import { sendNudge, sendWeather, sendDates } from '../sync'
 import { demoNudge, demoWeather } from '../demo'
 import { sfx } from '../sfx'
 import { toast } from '../App'
+import { RitualDrawer } from './RitualDrawer'
 
-/** 纸约顶部的小条：认识多少天、离见面几天、两个人今天的天气、轻语 */
+/** 纸约顶部的小条：认识多少天、离见面几天、两个人今天的天气、轻语、双人雅趣 */
 export function PactStrip({ p }: { p: PactRec }) {
   const [dates, setDates] = useState(false)
   const [wx, setWx] = useState(false)
+  const [ritual, setRitual] = useState(false)
   if (p.kind === 'self') return null
+  const pendingRitual = (p.blindPrompts || []).filter(b => b.peerAnswer && !b.myAnswer).length
+    + (p.warmGifts || []).filter(g => g.from === 'peer' && !g.openedAt).length
   const met = p.met ? dayDiff(p.met) : NaN
   const toMeet = p.meet ? -dayDiff(p.meet) : NaN
   const fresh = (w?: { at: number }) => !!w && Date.now() - w.at < 36 * 3600e3
@@ -46,6 +50,9 @@ export function PactStrip({ p }: { p: PactRec }) {
       <button className="pchip" onClick={() => setWx(v => !v)} aria-expanded={wx} title="今天的心情天气">
         我 {mine ? mine.i : '＋'} <span className="dot">·</span> {p.peer} {peer ? peer.i : '…'}
       </button>
+      <button className="pchip" onClick={() => setRitual(true)} title="同题盲答 / 双盲诗 · 早安纸条瓶 · 可自主点开的暖手小物">
+        ✦ 雅趣{pendingRitual > 0 ? <b style={{ color: 'var(--zhu)', marginLeft: 3 }}>·{pendingRitual}</b> : null}
+      </button>
       <div className="nudges" role="group" aria-label="轻语">
         {NUDGES.map(n => <button key={n.k} className="nudge" onClick={() => nudge(n.k)} title={n.say}><span>{n.i}</span>{n.n}</button>)}
       </div>
@@ -57,6 +64,7 @@ export function PactStrip({ p }: { p: PactRec }) {
         </div>
       )}
       {dates && <DatesModal p={p} onClose={() => setDates(false)} />}
+      {ritual && <RitualDrawer p={p} onClose={() => setRitual(false)} />}
     </div>
   )
 }
