@@ -26,6 +26,7 @@ function Hero() {
     const sparks: { x: number; y: number; vx: number; vy: number; life: number; max: number; sz: number; rot: number; vr: number; color: string }[] = []
     const PALETTE = ['#c8553d', '#e2b866', '#d98a6c', '#6e8c74', '#e8d5b5']
     let craneBoost = 0
+    let cranePhase = 0
     let raf = 0; const t0 = performance.now(); let last = t0
     const mx = { x: 0.5, y: 0.5 }
     const onM = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return; mx.x = (e.clientX - r.left) / r.width; mx.y = (e.clientY - r.top) / r.height }
@@ -33,7 +34,7 @@ function Hero() {
       const r = cv.getBoundingClientRect()
       const cx = e.clientX - r.left, cy = e.clientY - r.top
       const hitCrane = Math.hypot(cx - r.width / 2, cy - r.height * 0.36) < 95
-      if (hitCrane) craneBoost = 1.6
+      if (hitCrane) craneBoost = 0.85
       const count = hitCrane ? 22 : 14
       for (let i = 0; i < count; i++) {
         const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45
@@ -55,7 +56,8 @@ function Hero() {
       if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr) }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height)
       const t = (now - t0) / 1000
-      if (craneBoost > 0) craneBoost = Math.max(0, craneBoost - dt * 1.1)
+      if (craneBoost > 0) craneBoost = Math.max(0, craneBoost - dt * 0.55)
+      cranePhase += dt * (1 + craneBoost * 0.42)
       for (const it of items) {
         const px = ((it.x + t * 0.008 * it.d + 1) % 1.1 - 0.05) * r.width + (mx.x - 0.5) * 30 * it.s
         const py = it.y * r.height + Math.sin(t * 0.7 + it.ph) * 12 + (mx.y - 0.5) * 20 * it.s
@@ -66,14 +68,14 @@ function Hero() {
       const fold = craneBoost > 0.1 ? 1 : (k < 0.42 ? k / 0.42 : k < 0.86 ? 1 : 1 - (k - 0.86) / 0.14)
       const sc = Math.min(r.width, r.height) / 260
       const cx = r.width / 2 + Math.sin(t * 0.5) * 6
-      const cy = r.height * 0.36 + (fold >= 1 ? Math.sin(t * (2 + craneBoost * 4)) * (6 + craneBoost * 4) : 0)
+      const cy = r.height * 0.36 + (fold >= 1 ? Math.sin(cranePhase * 2) * (6 + craneBoost * 2.5) : 0)
       if (craneBoost > 0.05) {
         const halo = ctx.createRadialGradient(cx, cy - 18 * sc, 4, cx, cy - 18 * sc, 72 * sc)
-        halo.addColorStop(0, `rgba(226,184,102,${0.28 * Math.min(1, craneBoost)})`)
+        halo.addColorStop(0, `rgba(226,184,102,${0.26 * Math.min(1, craneBoost)})`)
         halo.addColorStop(1, 'rgba(226,184,102,0)')
         ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy - 18 * sc, 72 * sc, 0, Math.PI * 2); ctx.fill()
       }
-      drawFold(ctx, crane.body, crane.look, cx, cy, { t: t * (1 + craneBoost * 1.4), fold, scale: sc * (1 + craneBoost * 0.05), flying: fold >= 1, paper: [40, 30, 96], shadow: false })
+      drawFold(ctx, crane.body, crane.look, cx, cy, { t: cranePhase, fold, scale: sc * (1 + craneBoost * 0.03), flying: fold >= 1, paper: [40, 30, 96], shadow: false })
       for (let i = sparks.length - 1; i >= 0; i--) {
         const sp = sparks[i]
         sp.life += dt
