@@ -4,7 +4,7 @@ import { drawWorld, type Cam } from '../engine/render'
 import { compose, describe } from '../engine/compose'
 import { aiCompose } from '../ai'
 import { ruleName } from '../engine/rules'
-import { sfx, isMuted, setMuted, ambient } from '../sfx'
+import { sfx, isMuted, setMuted, ambient, gardenMusic } from '../sfx'
 import { PostcardModal } from './Postcard'
 import { gardenPostcard } from '../postcard'
 import { db } from '../store'
@@ -71,6 +71,7 @@ export function GardenView({
   const [word, setWord] = useState('')
   const [conjuring, setConjuring] = useState(false)
   const [muted, setMut] = useState(isMuted())
+  const [bgmOn, setBgmOn] = useState(false)
   const [shot, setShot] = useState(false)
   const [gallery, setGallery] = useState(false)
   const [drawer, setDrawer] = useState(false)
@@ -151,13 +152,15 @@ export function GardenView({
           sceneId: world.sceneId,
         })
         ambient({ rain: world.rainLevel, night: world.isNight, wind: Math.abs(world.wind()), on: !document.hidden })
+        const avgMood = world.ents.length ? world.ents.reduce((s, e) => s + (e.s.mood || 0), 0) / world.ents.length : 0
+        gardenMusic.update({ night: world.isNight, rain: world.rainLevel, mood: avgMood, scene: world.sceneId })
         if (selRef.current && !world.ents.includes(selRef.current)) setSel(null)
         force(x => x + 1)
       }
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); ambient({ rain: 0, night: false, wind: 0, on: false }); onSave?.() }
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); ambient({ rain: 0, night: false, wind: 0, on: false }); gardenMusic.set(false); onSave?.() }
   }, [world])
   const threadsRef = useRef(threads); threadsRef.current = threads
 
@@ -354,8 +357,20 @@ export function GardenView({
             <button type="button" onClick={() => setThreads(v => !v)}>
               <span>🧵 连锁红线</span><b>{threads ? '开' : '关'}</b>
             </button>
-            <button type="button" onClick={() => { setMuted(!muted); setMut(!muted); if (!muted) ambient({ rain: 0, night: false, wind: 0, on: false }) }}>
+            <button type="button" onClick={() => {
+              const nextMuted = !muted
+              setMuted(nextMuted); setMut(nextMuted)
+              if (nextMuted) { ambient({ rain: 0, night: false, wind: 0, on: false }); gardenMusic.set(false); setBgmOn(false) }
+            }}>
               <span>{muted ? '🔇 环境白噪' : '🔊 环境白噪'}</span><b>{muted ? '静' : '开'}</b>
+            </button>
+            <button type="button" onClick={() => {
+              const next = !bgmOn
+              if (next && muted) { setMuted(false); setMut(false) }
+              setBgmOn(next)
+              gardenMusic.set(next, { night: world.isNight, rain: world.rainLevel, mood: 0, scene: world.sceneId })
+            }}>
+              <span>♪ 五声生成配乐</span><b>{bgmOn ? '奏' : '静'}</b>
             </button>
             <button type="button" className="drawer-accent" onClick={() => { setDrawer(false); setGallery(true) }}>
               <span>🏞 切换五境</span><b>{hud.sceneName} ▸</b>

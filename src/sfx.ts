@@ -147,3 +147,76 @@ export const sfx = {
     notes.slice(0, 12).forEach((idx, i) => musicTine(idx, i * stepSec, true))
   },
 }
+
+// ---------------- 一庭一曲：情绪与场景加权的一阶马尔可夫五声生成式配乐（纯 WebAudio，零音频文件） ----------------
+const MARKOV_SCALE = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25] // C4-E5 温润五声音阶
+// 一阶转移矩阵：相邻音级与五度跳跃概率更高，旋律自然流动不突兀
+const MARKOV_NEXT: number[][] = [
+  [0, 1, 2, 3, 5],
+  [0, 2, 3, 4],
+  [0, 1, 3, 4, 5],
+  [1, 2, 4, 5, 6],
+  [2, 3, 5, 6, 7],
+  [2, 3, 4, 6, 7],
+  [3, 4, 5, 7],
+  [3, 4, 5, 6],
+]
+
+let gmTimer: number | null = null
+let gmEnabled = false
+let gmState = 3
+let gmCtxState = { night: false, rain: 0, mood: 0, scene: 'creek' }
+
+function pluckPentatonic(freq: number, vol: number, dur: number) {
+  if (muted) return
+  try {
+    const a = ctx()
+    const t = a.currentTime + 0.02
+    const o1 = a.createOscillator()
+    o1.type = 'sine'; o1.frequency.value = freq
+    const o2 = a.createOscillator()
+    o2.type = 'triangle'; o2.frequency.value = freq * 2
+    const f = a.createBiquadFilter()
+    f.type = 'lowpass'; f.frequency.setValueAtTime(1600, t); f.frequency.exponentialRampToValueAtTime(420, t + dur)
+    const g = a.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(vol, t + 0.03)
+    g.gain.exponentialRampToValueAtTime(0.0005, t + dur)
+    const g2 = a.createGain(); g2.gain.value = 0.22
+    o1.connect(f); o2.connect(g2).connect(f); f.connect(g).connect(a.destination)
+    o1.start(t); o2.start(t); o1.stop(t + dur + 0.05); o2.stop(t + dur + 0.05)
+  } catch {}
+}
+
+function scheduleNextGardenNote() {
+  if (!gmEnabled || muted) return
+  const opts = MARKOV_NEXT[gmState] || MARKOV_NEXT[3]
+  // 情绪偏低或夜晚时偏爱低音区；开心或白昼时偏爱中高音区
+  const bias = (gmCtxState.mood * 0.6) + (gmCtxState.night ? -0.5 : 0.3) - (gmCtxState.rain * 0.35)
+  const sorted = [...opts].sort((a, b) => a - b)
+  const pickIdx = Math.max(0, Math.min(sorted.length - 1, Math.floor((Math.random() + Math.max(-0.35, Math.min(0.35, bias * 0.3))) * sorted.length)))
+  gmState = sorted[pickIdx]
+  // 25% 概率留白呼吸，不塞满耳朵
+  if (Math.random() > 0.24) {
+    const octaveShift = gmCtxState.night || gmCtxState.scene === 'onsen' || gmCtxState.scene === 'sea' ? 1 : 1.5
+    const freq = MARKOV_SCALE[gmState] * (gmState <= 1 && octaveShift > 1 ? 1.5 : 1)
+    pluckPentatonic(freq, gmCtxState.night ? 0.036 : 0.044, gmCtxState.night ? 2.6 : 2.1)
+    // 偶尔叠加极轻的低音五度共鸣
+    if (Math.random() < 0.28) pluckPentatonic(MARKOV_SCALE[0] * 0.5, 0.02, 3.2)
+  }
+  const baseMs = gmCtxState.night ? 2400 : gmCtxState.rain > 0.3 ? 2100 : 1650
+  gmTimer = window.setTimeout(scheduleNextGardenNote, baseMs + Math.random() * 1400)
+}
+
+export const gardenMusic = {
+  isOn: () => gmEnabled,
+  set(on: boolean, st?: { night?: boolean; rain?: number; mood?: number; scene?: string }) {
+    if (st) gmCtxState = { ...gmCtxState, ...st }
+    gmEnabled = on
+    if (gmTimer !== null) { clearTimeout(gmTimer); gmTimer = null }
+    if (on && !muted) scheduleNextGardenNote()
+  },
+  update(st: { night: boolean; rain: number; mood: number; scene: string }) {
+    gmCtxState = st
+  },
+}
