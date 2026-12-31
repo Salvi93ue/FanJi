@@ -23,15 +23,39 @@ function Hero() {
     const cv = ref.current!, ctx = cv.getContext('2d')!
     const items = FLOAT.map((p, i) => ({ c: compose(p), x: (i * 0.137 + 0.05) % 1, y: 0.15 + ((i * 0.29) % 0.75), s: 0.55 + ((i * 7) % 5) * 0.12, ph: i * 1.3, d: (i % 2 ? 1 : -1) }))
     const crane = compose('千纸鹤')
-    let raf = 0; const t0 = performance.now()
+    const sparks: { x: number; y: number; vx: number; vy: number; life: number; max: number; sz: number; rot: number; vr: number; color: string }[] = []
+    const PALETTE = ['#c8553d', '#e2b866', '#d98a6c', '#6e8c74', '#e8d5b5']
+    let craneBoost = 0
+    let raf = 0; const t0 = performance.now(); let last = t0
     const mx = { x: 0.5, y: 0.5 }
-    const onM = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); mx.x = (e.clientX - r.left) / r.width; mx.y = (e.clientY - r.top) / r.height }
+    const onM = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return; mx.x = (e.clientX - r.left) / r.width; mx.y = (e.clientY - r.top) / r.height }
+    const onClick = (e: PointerEvent) => {
+      const r = cv.getBoundingClientRect()
+      const cx = e.clientX - r.left, cy = e.clientY - r.top
+      const hitCrane = Math.hypot(cx - r.width / 2, cy - r.height * 0.36) < 95
+      if (hitCrane) craneBoost = 1.6
+      const count = hitCrane ? 22 : 14
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45
+        const spd = 48 + Math.random() * 115
+        sparks.push({
+          x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 35,
+          life: 0, max: 0.85 + Math.random() * 0.55,
+          sz: 4 + Math.random() * 5, rot: Math.random() * Math.PI * 2, vr: (Math.random() - 0.5) * 8,
+          color: PALETTE[i % PALETTE.length],
+        })
+      }
+      if (sparks.length > 90) sparks.splice(0, sparks.length - 90)
+    }
     addEventListener('pointermove', onM)
+    cv.addEventListener('pointerdown', onClick)
     const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now
       const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio)
       if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr) }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height)
       const t = (now - t0) / 1000
+      if (craneBoost > 0) craneBoost = Math.max(0, craneBoost - dt * 1.1)
       for (const it of items) {
         const px = ((it.x + t * 0.008 * it.d + 1) % 1.1 - 0.05) * r.width + (mx.x - 0.5) * 30 * it.s
         const py = it.y * r.height + Math.sin(t * 0.7 + it.ph) * 12 + (mx.y - 0.5) * 20 * it.s
@@ -39,15 +63,39 @@ function Hero() {
         drawFold(ctx, it.c.body, it.c.look, px, py, { t: t + it.ph, scale: it.s * Math.min(1.2, r.width / 900), alpha: 0.85, moving: it.c.move === 'walk', flying: it.c.move === 'fly', shadow: false, spin: 0.4 })
       }
       const k = (t % 9) / 9
-      const fold = k < 0.42 ? k / 0.42 : k < 0.86 ? 1 : 1 - (k - 0.86) / 0.14
+      const fold = craneBoost > 0.1 ? 1 : (k < 0.42 ? k / 0.42 : k < 0.86 ? 1 : 1 - (k - 0.86) / 0.14)
       const sc = Math.min(r.width, r.height) / 260
-      drawFold(ctx, crane.body, crane.look, r.width / 2 + Math.sin(t * 0.5) * 6, r.height * 0.36 + (fold >= 1 ? Math.sin(t * 2) * 6 : 0), { t, fold, scale: sc, flying: fold >= 1, paper: [40, 30, 96], shadow: false })
+      const cx = r.width / 2 + Math.sin(t * 0.5) * 6
+      const cy = r.height * 0.36 + (fold >= 1 ? Math.sin(t * (2 + craneBoost * 4)) * (6 + craneBoost * 4) : 0)
+      if (craneBoost > 0.05) {
+        const halo = ctx.createRadialGradient(cx, cy - 18 * sc, 4, cx, cy - 18 * sc, 72 * sc)
+        halo.addColorStop(0, `rgba(226,184,102,${0.28 * Math.min(1, craneBoost)})`)
+        halo.addColorStop(1, 'rgba(226,184,102,0)')
+        ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy - 18 * sc, 72 * sc, 0, Math.PI * 2); ctx.fill()
+      }
+      drawFold(ctx, crane.body, crane.look, cx, cy, { t: t * (1 + craneBoost * 1.4), fold, scale: sc * (1 + craneBoost * 0.05), flying: fold >= 1, paper: [40, 30, 96], shadow: false })
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i]
+        sp.life += dt
+        if (sp.life >= sp.max) { sparks.splice(i, 1); continue }
+        sp.vy += 120 * dt; sp.vx *= 0.975
+        sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.rot += sp.vr * dt
+        const a = Math.max(0, 1 - sp.life / sp.max)
+        ctx.save()
+        ctx.translate(sp.x, sp.y); ctx.rotate(sp.rot)
+        ctx.globalAlpha = a * 0.88
+        ctx.fillStyle = sp.color
+        ctx.beginPath()
+        ctx.moveTo(0, -sp.sz); ctx.lineTo(sp.sz * 0.72, 0); ctx.lineTo(0, sp.sz * 0.72); ctx.lineTo(-sp.sz * 0.72, 0)
+        ctx.closePath(); ctx.fill()
+        ctx.restore()
+      }
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); removeEventListener('pointermove', onM) }
+    return () => { cancelAnimationFrame(raf); removeEventListener('pointermove', onM); cv.removeEventListener('pointerdown', onClick) }
   }, [])
-  return <canvas ref={ref} />
+  return <canvas ref={ref} title="轻点画布可撒落纸屑，轻触千纸鹤会振翅" />
 }
 
 const STEPS = [
@@ -87,7 +135,7 @@ export function Home({ showPacts = false }: { showPacts?: boolean }) {
               <button className="btn ghost" onClick={() => setLiveOpen(true)}>读明信片活信</button>
             </div>
           </div>
-          <div className="scroll">向下 · 登录注册或体验纸庭</div>
+          <div className="scroll">轻点画布可撒落纸屑 · 向下登录或体验纸庭 ↓</div>
         </section>
 
         {/* 首屏下方第一站：登录 / 注册名印，随后是试玩区 */}
@@ -120,24 +168,29 @@ export function Home({ showPacts = false }: { showPacts?: boolean }) {
           )}
         </section>
 
-        <section className="section">
+        <section className="section reveal">
           <h2>一张纸，一次想念</h2>
           <p className="muted" style={{ maxWidth: 640 }}>“凡几”是“一共多少”。想到你几次，就送你几只；你想拆多少，就拆多少。拆开的是小狗、小虎，也可能是一只被雨淋湿的小狗。</p>
-          <div className="steps" style={{ marginTop: '1.4rem' }}>{STEPS.map(s => (
-            <div key={s.n} className="paper step crease fadeup"><div className="n">{s.n}</div><h3>{s.t}</h3><FoldCanvas phrase={s.p} mode="loop" /><p className="muted" style={{ margin: 0, fontSize: '.92rem' }}>{s.d}</p></div>
+          <div className="steps" style={{ marginTop: '1.4rem' }}>{STEPS.map((s, idx) => (
+            <div key={s.n} className="paper step crease reveal" style={{ ['--d' as string]: `${idx * 80}ms` }}><div className="n">{s.n}</div><h3>{s.t}</h3><FoldCanvas phrase={s.p} mode="loop" /><p className="muted" style={{ margin: 0, fontSize: '.92rem' }}>{s.d}</p></div>
           ))}</div>
         </section>
-        <section className="section">
+        <section className="section reveal">
           <h2>还有这些小事</h2>
           <p className="muted" style={{ maxWidth: 640 }}>不想写长的时候，也有办法让 TA 知道。</p>
-          <div className="steps more" style={{ marginTop: '1.2rem' }}>{MORE.map(s => (
-            <div key={s.t} className="paper step crease fadeup"><h3>{s.t}</h3><FoldCanvas phrase={s.p} mode="loop" /><p className="muted" style={{ margin: 0, fontSize: '.92rem' }}>{s.d}</p></div>
+          <div className="steps more" style={{ marginTop: '1.2rem' }}>{MORE.map((s, idx) => (
+            <div key={s.t} className="paper step crease reveal" style={{ ['--d' as string]: `${idx * 80}ms` }}><h3>{s.t}</h3><FoldCanvas phrase={s.p} mode="loop" /><p className="muted" style={{ margin: 0, fontSize: '.92rem' }}>{s.d}</p></div>
           ))}</div>
         </section>
-        <section className="section">
+        <section className="section reveal">
           <h2>纸庭里的多米诺（试玩区）</h2>
-          <p className="muted" style={{ maxWidth: 680 }}>乌云会下雨，雨淋湿了小狗，小狗挤到伞下面；雨停了出太阳，挂起彩虹；种子喝饱了水开出花，蜜蜂采完蜜酿出蜂蜜，香味把熊引了过来，熊吃饱就睡，呼噜声吵醒了鸡蛋旁边的闹钟……
-            每一件事都会引出下一件，用红线连起来。词典收录了 {WORDS.length} 个日常与诗意词汇（{Object.keys(LEX).length} 类物象）、{BODIES.length} 种折法、{RULES.length + Object.keys(ELEMENT_RULES).length} 条反应规则，任意一个词都能折，两两相遇有数万种组合。</p>
+          <div className="stat-strip">
+            <span className="stat-pill"><b>{WORDS.length.toLocaleString()}</b><span>日常、诗意与热梗词汇</span></span>
+            <span className="stat-pill"><b>{Object.keys(LEX).length}</b><span>类物象原型</span></span>
+            <span className="stat-pill"><b>{BODIES.length}</b><span>套原创折纸折法</span></span>
+            <span className="stat-pill"><b>{RULES.length + Object.keys(ELEMENT_RULES).length}</b><span>条生态与趣闻反应</span></span>
+          </div>
+          <p className="muted" style={{ maxWidth: 680 }}>乌云会下雨，雨淋湿了小狗，小狗挤到伞下面；雨停了出太阳，挂起彩虹；种子喝饱了水开出花，蜜蜂采完蜜酿出蜂蜜，香味把熊引了过来……任意一个词都能折，两两相遇有数万种组合。</p>
           <DemoGarden />
         </section>
         <footer className="section faint" style={{ textAlign: 'center' }}>凡几 · 一个关于纸条、折纸和想念的小世界</footer>

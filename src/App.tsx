@@ -23,6 +23,7 @@ import './drawing.css'
 import './upgrade.css'
 import './v4.css'
 import './v5.css'
+import './polish.css'
 
 // 工信部 ICP 备案号（可在构建时用 VITE_ICP 覆盖；留空则不显示页脚）
 const ICP_NO = ((import.meta.env.VITE_ICP as string | undefined) ?? '浙ICP备2026115153号').trim()
@@ -319,6 +320,54 @@ export default function App() {
 
   useEffect(() => { applyMotion(motion) }, [motion])
 
+  // 顶部朱砂阅读丝线 & 全站宣纸滚动浮现 (Scroll Reveal)
+  useEffect(() => {
+    let raf = 0
+    const updateScroll = () => {
+      raf = 0
+      const el = document.documentElement
+      const max = Math.max(1, el.scrollHeight - el.clientHeight)
+      const p = Math.min(1, Math.max(0, window.scrollY / max))
+      el.style.setProperty('--scroll-p', max <= 4 ? '0' : p.toFixed(4))
+    }
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(updateScroll) }
+    updateScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('.reveal'))
+    let io: IntersectionObserver | null = null
+    if ('IntersectionObserver' in window && nodes.length) {
+      io = new IntersectionObserver((entries) => {
+        for (const en of entries) {
+          if (en.isIntersecting) {
+            en.target.classList.add('in')
+            io?.unobserve(en.target)
+          }
+        }
+      }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' })
+      for (const n of nodes) {
+        const rect = n.getBoundingClientRect()
+        if (rect.top < window.innerHeight * 0.96) n.classList.add('in')
+        else io.observe(n)
+      }
+    } else {
+      for (const n of nodes) n.classList.add('in')
+    }
+    // 兜底：避免极端视口或异步高度变化导致元素长期不可见
+    const fallback = window.setTimeout(() => {
+      for (const n of document.querySelectorAll<HTMLElement>('.reveal')) n.classList.add('in')
+    }, 1800)
+
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      io?.disconnect()
+      window.clearTimeout(fallback)
+    }
+  }, [route])
+
   useEffect(() => {
     pushToast = (m) => { const id = Math.random(); setToasts(t => [...t, { id, m }].slice(-3)); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3600) }
     const off = onNotice(m => pushToast(m))
@@ -396,6 +445,7 @@ export default function App() {
   const landing = seg.length === 0
   return (
     <div className="app">
+      <div className="scroll-thread" aria-hidden="true" />
       <header className={'top' + (landing ? ' on-hero' : '')}>
         <button type="button" className="logo" onClick={() => go('/')} aria-label="凡几 · 回首页">凡几<small>FANJI</small></button>
         <nav className="tabs" aria-label="主要页面">
@@ -445,7 +495,7 @@ export default function App() {
           >⚙{(hasAccount || needsBackupHint) && <i className="acct-dot" aria-hidden="true" />}</button>
         </div>
       </header>
-      {page}
+      <div key={route} className="route-stage">{page}</div>
       {ICP_NO && (
         <footer className="site-icp">
           <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{ICP_NO}</a>

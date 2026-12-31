@@ -1,0 +1,264 @@
+/* 凡几 · 东方纸艺动效与微交互质感层（独立层，尊重 prefers-reduced-motion 与 data-motion="reduce"） */
+
+/* 1. 顶部极细朱砂阅读丝线 */
+.scroll-thread {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 1200;
+  pointer-events: none;
+  background: linear-gradient(90deg, #c8553d 0%, #d9825b 55%, #e2b866 100%);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--scroll-p, 0));
+  transition: transform 80ms linear;
+  opacity: 0.9;
+}
+
+/* 2. 顶栏磨砂宣纸玻璃态与精致悬停 */
+header.top {
+  backdrop-filter: blur(14px) saturate(1.08);
+  -webkit-backdrop-filter: blur(14px) saturate(1.08);
+  transition: background-color 260ms ease, box-shadow 260ms ease, border-color 260ms ease;
+}
+header.top .logo {
+  transition: transform 240ms cubic-bezier(.22, 1, .36, 1), opacity 200ms ease;
+}
+header.top .logo:hover {
+  transform: translateY(-1px);
+}
+header.top .tabs button {
+  position: relative;
+  transition: color 200ms ease, background-color 200ms ease, transform 180ms ease;
+}
+header.top .tabs button::after {
+  content: '';
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 99px;
+  background: var(--zhu, #c8553d);
+  transform: scaleX(0);
+  opacity: 0;
+  transition: transform 260ms cubic-bezier(.22, 1, .36, 1), opacity 220ms ease;
+}
+header.top .tabs button.on::after,
+header.top .tabs button:hover::after {
+  transform: scaleX(1);
+  opacity: 0.85;
+}
+header.top .user-pill,
+header.top .help-entry,
+header.top .gear {
+  transition: transform 200ms cubic-bezier(.22, 1, .36, 1), box-shadow 220ms ease, background-color 200ms ease;
+}
+header.top .user-pill:hover,
+header.top .help-entry:hover,
+header.top .gear:hover {
+  transform: translateY(-1.5px);
+}
+header.top .gear:hover {
+  transform: translateY(-1.5px) rotate(22deg);
+}
+
+/* 3. 路由切换平滑宣纸展平入场 */
+@keyframes paperEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.route-stage {
+  animation: paperEnter 360ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+/* 4. 全站宣纸滚动浮现 (Scroll Reveal) */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px) scale(0.985);
+  transition:
+    opacity 560ms cubic-bezier(.22, 1, .36, 1) var(--d, 0ms),
+    transform 620ms cubic-bezier(.22, 1, .36, 1) var(--d, 0ms);
+  will-change: opacity, transform;
+}
+.reveal.in {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* 5. 纸卡层叠阴影、柔光扫面与触感悬停 */
+.paper.step,
+.paper.pact,
+.paper.home-welcome {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 300ms cubic-bezier(.22, 1, .36, 1),
+    box-shadow 300ms cubic-bezier(.22, 1, .36, 1),
+    border-color 260ms ease;
+}
+.paper.step::after,
+.paper.pact::after {
+  content: '';
+  position: absolute;
+  inset: -40% -60%;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 250, 238, 0.42) 50%, transparent 58%);
+  transform: translateX(-65%);
+  transition: transform 680ms cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+.paper.step:hover,
+.paper.pact:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 14px 30px -12px rgba(58, 42, 26, 0.16),
+    0 4px 10px -4px rgba(58, 42, 26, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.paper.step:hover::after,
+.paper.pact:hover::after {
+  transform: translateX(65%);
+}
+.paper.pact:active {
+  transform: translateY(-1px) scale(0.992);
+}
+
+/* 6. 按钮触感回弹与朱砂主按钮微光扫过 */
+.btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 200ms cubic-bezier(.22, 1, .36, 1),
+    box-shadow 220ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease,
+    opacity 180ms ease;
+}
+.btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.975);
+}
+.btn.zhu {
+  box-shadow: 0 6px 16px -6px rgba(200, 85, 61, 0.45);
+}
+.btn.zhu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 28%, rgba(255, 245, 232, 0.28) 50%, transparent 72%);
+  transform: translateX(-110%);
+  transition: transform 560ms cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+.btn.zhu:hover:not(:disabled) {
+  box-shadow: 0 10px 22px -6px rgba(200, 85, 61, 0.56);
+}
+.btn.zhu:hover:not(:disabled)::before {
+  transform: translateX(110%);
+}
+
+/* 7. 朱砂印章盖印质感与微动 */
+.seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 260ms cubic-bezier(.22, 1, .36, 1), box-shadow 260ms ease;
+}
+h1:hover .seal,
+.user-pill:hover .seal,
+.home-welcome:hover .seal {
+  transform: rotate(-5deg) scale(1.06);
+  box-shadow: 0 4px 12px rgba(200, 85, 61, 0.34);
+}
+
+/* 8. 首页 Hero 引导呼吸与画布交互光标 */
+.hero canvas {
+  cursor: pointer;
+}
+@keyframes scrollBreath {
+  0%, 100% { transform: translateY(0); opacity: 0.65; }
+  50% { transform: translateY(5px); opacity: 1; }
+}
+.hero .scroll {
+  animation: scrollBreath 2.6s ease-in-out infinite;
+}
+
+/* 9. 首页能力指标徽章条（答辩/展示高质感概览） */
+.stat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0.9rem 0 0.4rem;
+}
+.stat-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.78);
+  border: 1px solid rgba(110, 82, 54, 0.14);
+  box-shadow: 0 3px 10px -4px rgba(58, 42, 26, 0.08);
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1), border-color 220ms ease;
+}
+.stat-pill:hover {
+  transform: translateY(-2px);
+  border-color: rgba(200, 85, 61, 0.36);
+}
+.stat-pill b {
+  font-size: 1.05rem;
+  color: var(--zhu, #c8553d);
+  font-variant-numeric: tabular-nums;
+}
+.stat-pill span {
+  font-size: 0.82rem;
+  color: var(--ink2, #6f6253);
+}
+
+/* 10. 弹窗与 Toast 柔顺纸片入场 */
+@keyframes modalPop {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal,
+.garden-drawer {
+  animation: modalPop 260ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+/* 11. 严格尊重防晕动 / 减少动画偏好 */
+[data-motion="reduce"] .scroll-thread,
+[data-motion="reduce"] .route-stage,
+[data-motion="reduce"] .reveal,
+[data-motion="reduce"] .hero .scroll,
+[data-motion="reduce"] .modal,
+[data-motion="reduce"] .garden-drawer,
+[data-motion="reduce"] .btn,
+[data-motion="reduce"] .paper.step,
+[data-motion="reduce"] .paper.pact {
+  animation: none !important;
+  transition: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-thread,
+  .route-stage,
+  .reveal,
+  .hero .scroll,
+  .modal,
+  .garden-drawer {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
