@@ -71,6 +71,18 @@ export interface NoteRec {
   slowDelayMs?: number
   /** 慢递飞鸽到点落庭是否已提醒 */
   slowLanded?: boolean
+  /** 情境拆封信（Open When，如「当你难过时再拆」） */
+  openWhen?: string
+  /** 暗号小谜题（答对才展信） */
+  riddle?: { q: string; a: string }
+  /** 不预告藏话日历：未到 unlockAt 前在橱柜隐藏，到点才突然浮现 */
+  hideEta?: boolean
+  /** 宣纸金箔刮刮暗签：藏在金箔遮罩下的悄悄话 */
+  scratchText?: string
+  /** 心意兑换券（纯自勾选核销，零真实消费） */
+  coupon?: { title: string; detail?: string; redeemedAt?: number }
+  /** 信封所贴邮票 ID（关联邮印簿） */
+  stampId?: string
 }
 
 export const MOOD_CN: Record<string, string> = {
@@ -138,7 +150,11 @@ export const pactOf = (id: string) => db.pacts.find(p => p.id === id)
 export const notesOf = (pact: string) => db.notes.filter(n => n.pact === pact)
 
 /** 接收方橱柜里的：已送达、未拆 */
-export const inCabinet = (n: NoteRec, p: PactRec) => n.status === 'arrived' && (n.from === 'peer' || p.kind === 'self')
+export const inCabinet = (n: NoteRec, p: PactRec, now = Date.now()) => {
+  if (n.status !== 'arrived' || !(n.from === 'peer' || p.kind === 'self')) return false
+  if (n.hideEta && n.unlockAt && n.unlockAt > now) return false
+  return true
+}
 /** 正在飞来的慢递纸笺（已送达信箱但尚未到邮戳拆封时刻） */
 export const isInTransit = (n: NoteRec, p: PactRec, now = Date.now()) => inCabinet(n, p) && !!n.unlockAt && n.unlockAt > now
 /** 住进纸庭的：我拆开放进去的，或对方拆开放进去的（回执） */

@@ -7,14 +7,19 @@ import { FoldCanvas } from './FoldCanvas'
 import { DrawingView } from './DrawingView'
 import { Reveal } from './Anim'
 import { sfx, MUSIC_BOX_NOTES } from '../sfx'
-import { receipt, reply } from '../sync'
+import { receipt, reply, redeemCoupon } from '../sync'
 import { PostcardModal } from './Postcard'
+import { ScratchFoil } from './ScratchFoil'
 import { notePostcard } from '../postcard'
 import { go, toast } from '../App'
 
 /** 拆开一只折物：展开动画 → 八音盒随信轻响 → 信纸逐字浮现 → 回折/入庭 */
 export function Letter({ note, pact, onClose, onRelease, review }: { note: NoteRec; pact: PactRec; onClose: () => void; onRelease?: () => void; review?: boolean }) {
-  const [phase, setPhase] = useState<'unfold' | 'read'>(review ? 'read' : 'unfold')
+  const needsGate = !review && note.status === 'arrived' && !!(note.openWhen || note.riddle)
+  const [phase, setPhase] = useState<'gate' | 'unfold' | 'read'>(review ? 'read' : needsGate ? 'gate' : 'unfold')
+  const [riddleAns, setRiddleAns] = useState('')
+  const [riddleErr, setRiddleErr] = useState('')
+  const [redeemedAt, setRedeemedAt] = useState<number | undefined>(note.coupon?.redeemedAt)
   const [back, setBack] = useState(note.reply && note.replyBy === 'me' ? note.reply : '')
   const [sent, setSent] = useState(!!(note.reply && note.replyBy === 'me'))
   const [card, setCard] = useState(false)
@@ -70,6 +75,32 @@ export function Letter({ note, pact, onClose, onRelease, review }: { note: NoteR
   return (
     <div className="mask" onClick={e => { if (e.target === e.currentTarget && phase === 'read') keep() }}>
       <div className="modal letter">
+        {phase === 'gate' && (
+          <div className="paper crease wax-gate fadeup">
+            <button className="x" onClick={onClose} aria-label="先不拆">×</button>
+            <div className="wax-seal-dot" aria-hidden="true">封</div>
+            <h3 className="title" style={{ margin: '.4rem 0 .25rem' }}>情境封条</h3>
+            {note.openWhen && <p className="wax-cond">「{note.openWhen}」</p>}
+            {note.riddle && (
+              <div className="field" style={{ marginTop: '.7rem', textAlign: 'left' }}>
+                <label>拆信暗号：{note.riddle.q}</label>
+                <input className="input" value={riddleAns} onChange={e => { setRiddleAns(e.target.value); setRiddleErr('') }} placeholder="输入你们约定的答案" />
+                {riddleErr && <div className="err">{riddleErr}</div>}
+              </div>
+            )}
+            <div className="row" style={{ justifyContent: 'center', gap: '.55rem', marginTop: '.9rem' }}>
+              <button type="button" className="btn ghost" onClick={onClose}>留到合适的时候</button>
+              <button type="button" className="btn zhu" onClick={() => {
+                if (note.riddle && riddleAns.trim().toLowerCase() !== note.riddle.a.trim().toLowerCase()) {
+                  setRiddleErr('暗号好像不对，再想一想～')
+                  return
+                }
+                sfx.unfold()
+                setPhase('unfold')
+              }}>此刻拆封展信 →</button>
+            </div>
+          </div>
+        )}
         {phase === 'unfold' && <FoldCanvas concept={c} mode="unfold" paper={note.paper} className="stage" onDone={open} size={1.5} />}
         {phase === 'read' && (
           <div className="paper crease sheet-open fadeup" style={{ background: `hsl(${pp.h} ${Math.min(pp.s, 35)}% ${Math.max(88, pp.l)}%)` }}>
@@ -98,6 +129,32 @@ export function Letter({ note, pact, onClose, onRelease, review }: { note: NoteR
               </button>
             )}
             {note.text ? <Reveal text={note.text} className="text" delay={150} /> : null}
+            {note.scratchText && <ScratchFoil text={note.scratchText} />}
+            {note.coupon && (
+              <div className={'coupon-ticket' + (redeemedAt ? ' redeemed' : '')}>
+                <div className="coupon-main">
+                  <div className="coupon-kicker">心意兑换券 · 线下约定</div>
+                  <div className="coupon-title">{note.coupon.title}</div>
+                  {note.coupon.detail && <div className="faint" style={{ fontSize: '.84rem', marginTop: '.15rem' }}>{note.coupon.detail}</div>}
+                </div>
+                <div className="coupon-stub">
+                  {redeemedAt ? (
+                    <span className="coupon-stamp">已兑现<small>{new Date(redeemedAt).toLocaleDateString('zh-CN')}</small></span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn zhu sm"
+                      onClick={() => {
+                        sfx.unfold()
+                        redeemCoupon(note)
+                        setRedeemedAt(note.coupon?.redeemedAt || Date.now())
+                        toast(`已撕下并标记兑现「${note.coupon!.title}」`)
+                      }}
+                    >撕下兑现</button>
+                  )}
+                </div>
+              </div>
+            )}
             {hasDrawing && <DrawingView drawing={note.drawing} className="dj-letter" animate />}
             {hasDrawing && note.alive && <div className="faint alive-note">✦ 这张画会活过来：放进纸庭后，它就是纸庭里那只“{note.phrase}”。</div>}
             {!note.text && !hasDrawing && <div className="text faint">这张纸上没有留下字，也没有画。</div>}

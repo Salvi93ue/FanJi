@@ -170,6 +170,15 @@ function Write({ p }: { p: PactRec }) {
   const [slipOpen, setSlipOpen] = useState(false)
   const [slipOff, setSlipOff] = useState(0)
   const [fortuneNote, setFortuneNote] = useState<{ badge: string; line: string; source: 'ai' | 'local'; word?: string } | null>(null)
+  // 「加点心意」渐进展开区（情境封条 / 暗号 / 藏话日历 / 金箔暗签 / 心意兑换券）
+  const [extrasOpen, setExtrasOpen] = useState(false)
+  const [openWhen, setOpenWhen] = useState('')
+  const [riddleQ, setRiddleQ] = useState('')
+  const [riddleA, setRiddleA] = useState('')
+  const [hideEta, setHideEta] = useState(false)
+  const [scratchText, setScratchText] = useState('')
+  const [couponTitle, setCouponTitle] = useState('')
+  const [couponDetail, setCouponDetail] = useState('')
 
   const skipSave = useRef(false)
   const hasText = text.trim().length > 0
@@ -222,6 +231,8 @@ function Write({ p }: { p: PactRec }) {
     setText(''); setPick(null); setCustom(''); setCover(''); setUnlock(''); setSlowMode('now')
     setAdv(false); setPaper(null); setMood(''); setDrawing(null); setAlive(true); setFolding(null)
     setMelody([]); setReplyTo(null)
+    setOpenWhen(''); setRiddleQ(''); setRiddleA(''); setHideEta(false)
+    setScratchText(''); setCouponTitle(''); setCouponDetail(''); setExtrasOpen(false)
     setAiItems(null); setAiSource(null)
   }
 
@@ -243,6 +254,11 @@ function Write({ p }: { p: PactRec }) {
       mood: mood || emo,
       melody: melody.length ? [...melody] : undefined,
       replyTo: replyTo ?? undefined,
+      openWhen: openWhen.trim() ? openWhen.trim().slice(0, 32) : undefined,
+      riddle: riddleQ.trim() && riddleA.trim() ? { q: riddleQ.trim().slice(0, 60), a: riddleA.trim().slice(0, 24) } : undefined,
+      hideEta: hideEta && (!!slowDelayMs || !!(resolvedUnlock && resolvedUnlock > Date.now())) ? true : undefined,
+      scratchText: scratchText.trim() ? scratchText.trim().slice(0, 100) : undefined,
+      coupon: couponTitle.trim() ? { title: couponTitle.trim().slice(0, 28), detail: couponDetail.trim().slice(0, 60) || undefined } : undefined,
     }
     setFolding(n.id)
     sfx.fold()
@@ -436,6 +452,53 @@ function Write({ p }: { p: PactRec }) {
                     {MUSIC_BOX_NOTES[idx]?.jianpu}
                   </span>
                 ))}
+              </div>
+            )}
+          </div>
+
+          {/* 渐进展开：加点心意（情境封条 / 金箔暗签 / 心意兑换券 / 不预告藏话） */}
+          <div style={{ marginTop: '.6rem' }}>
+            <button type="button" className="btn ghost sm" onClick={() => setExtrasOpen(v => !v)} aria-expanded={extrasOpen}>
+              {extrasOpen ? '▴ 收起心意封条与暗签' : '＋ 加点心意（情境封条 / 金箔刮刮 / 心意券 / 藏话日历）'}
+              {(openWhen || scratchText || couponTitle || hideEta) && <span className="tag" style={{ marginLeft: '.35rem' }}>已选</span>}
+            </button>
+            {extrasOpen && (
+              <div className="cloud-box fadeup" style={{ marginTop: '.45rem', display: 'flex', flexDirection: 'column', gap: '.55rem' }}>
+                <div className="field">
+                  <label>情境拆封封条（Open When，选填）</label>
+                  <div className="row" style={{ gap: '.3rem', flexWrap: 'wrap', marginBottom: '.25rem' }}>
+                    {['当你难过时再拆', '当你下雨天再拆', '当你睡不着时再拆', '当你特别想我时再拆'].map(preset => (
+                      <button key={preset} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => setOpenWhen(preset)}>{preset}</button>
+                    ))}
+                  </div>
+                  <input className="input" maxLength={32} value={openWhen} onChange={e => setOpenWhen(e.target.value)} placeholder="如：当你加班很累时再拆" />
+                </div>
+                <div className="row" style={{ gap: '.45rem', flexWrap: 'wrap' }}>
+                  <input className="input grow" maxLength={60} value={riddleQ} onChange={e => setRiddleQ(e.target.value)} placeholder="拆信暗号提问（选填，如：我们第一次见面在哪）" />
+                  <input className="input" style={{ width: 150 }} maxLength={24} value={riddleA} onChange={e => setRiddleA(e.target.value)} placeholder="暗号答案" />
+                </div>
+                <div className="field">
+                  <label>宣纸金箔刮刮暗签（对方需用手指刮开金箔才能看见，选填）</label>
+                  <input className="input" maxLength={100} value={scratchText} onChange={e => setScratchText(e.target.value)} placeholder="藏一句最害羞或最惊喜的悄悄话（≤100字）" />
+                </div>
+                <div className="field">
+                  <label>夹带心意兑换券（线下趣味约定，无任何真实消费，选填）</label>
+                  <div className="row" style={{ gap: '.3rem', flexWrap: 'wrap', marginBottom: '.25rem' }}>
+                    {['下次见面请喝奶茶券', '免费揉肩十分钟券', '无条件不生气券', '陪看一场电影券'].map(c => (
+                      <button key={c} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => setCouponTitle(c)}>{c}</button>
+                    ))}
+                  </div>
+                  <div className="row" style={{ gap: '.45rem', flexWrap: 'wrap' }}>
+                    <input className="input grow" maxLength={28} value={couponTitle} onChange={e => setCouponTitle(e.target.value)} placeholder="兑换券标题（如：奶茶券）" />
+                    <input className="input grow" maxLength={60} value={couponDetail} onChange={e => setCouponDetail(e.target.value)} placeholder="补充说明（选填，如：加双倍珍珠）" />
+                  </div>
+                </div>
+                {(slowMode !== 'now') && (
+                  <label className="row faint" style={{ cursor: 'pointer' }}>
+                    <input type="checkbox" checked={hideEta} onChange={e => setHideEta(e.target.checked)} />
+                    <span>不预告藏话日历（到点前在对方橱柜完全隐藏，那天突然像偶遇一样浮出来）</span>
+                  </label>
+                )}
               </div>
             )}
           </div>

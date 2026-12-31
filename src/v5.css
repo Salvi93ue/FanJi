@@ -401,6 +401,51 @@ header.top {
 }
 .cloud-form { display: flex; flex-direction: column; gap: .55rem; }
 
+/* ---------- 火漆情境封条、宣纸金箔刮刮暗签、手账齿孔心意券 ---------- */
+.wax-gate { text-align: center; padding: 1.8rem 1.4rem; max-width: 440px; margin: 0 auto; }
+.wax-seal-dot {
+  width: 56px; height: 56px; margin: 0 auto .5rem; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d9644a, #9e3423);
+  color: #fbf3ea; font-family: var(--serif); font-size: 1.35rem; font-weight: 700;
+  display: grid; place-items: center;
+  box-shadow: 0 6px 16px -4px rgba(158, 52, 35, .48), inset 0 0 0 3px rgba(251, 243, 234, .28);
+}
+.wax-cond { font-family: var(--serif); font-size: 1.15rem; color: var(--zhu); margin: .4rem 0; }
+.scratch-wrap {
+  position: relative; margin: .85rem 0; border-radius: 8px; overflow: hidden;
+  border: 1px solid rgba(190, 146, 62, .45); background: rgba(251, 246, 232, .88);
+  min-height: 86px;
+}
+.scratch-secret { padding: .8rem 1rem; text-align: center; }
+.scratch-tag {
+  display: inline-block; font-size: .72rem; letter-spacing: .12em; color: #9c7424;
+  border: 1px solid rgba(180, 136, 48, .4); border-radius: 999px; padding: 0 .5rem; margin-bottom: .25rem;
+}
+.scratch-text { font-family: var(--serif); font-size: 1.05rem; color: var(--ink); line-height: 1.6; }
+.scratch-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; touch-action: none;
+}
+.scratch-skip {
+  position: absolute; right: 6px; bottom: 5px; font-size: .7rem; color: rgba(92, 62, 18, .75);
+  background: rgba(255, 250, 235, .65); padding: 1px 6px; border-radius: 4px;
+}
+.coupon-ticket {
+  display: flex; align-items: center; gap: .8rem; margin: .85rem 0; padding: .75rem .9rem;
+  border-radius: 8px; background: linear-gradient(135deg, #fffdf7, #f8efe0);
+  border: 1.5px dashed rgba(200, 85, 61, .45); position: relative;
+}
+.coupon-ticket.redeemed { opacity: .82; border-style: solid; border-color: rgba(62, 107, 110, .35); }
+.coupon-main { flex: 1; min-width: 0; }
+.coupon-kicker { font-size: .72rem; color: var(--zhu); letter-spacing: .1em; }
+.coupon-title { font-family: var(--serif); font-size: 1.08rem; font-weight: 600; color: var(--ink); margin-top: .15rem; }
+.coupon-stub { padding-left: .75rem; border-left: 1.5px dashed rgba(130, 96, 62, .28); text-align: center; }
+.coupon-stamp {
+  display: inline-flex; flex-direction: column; align-items: center; padding: .22rem .55rem;
+  border: 2px solid var(--zhu); color: var(--zhu); border-radius: 4px; font-family: var(--serif);
+  font-weight: 700; font-size: .82rem; transform: rotate(-6deg);
+}
+.coupon-stamp small { font-size: .64rem; font-weight: 400; }
+
 /* 页脚 · 工信部 ICP 备案号（低调居中） */
 .site-icp {
   margin-top: auto; padding: 1.1rem 1rem 1.3rem; text-align: center;

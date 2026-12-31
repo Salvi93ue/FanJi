@@ -238,11 +238,15 @@ type Msg =
   | { t: 'dates'; met?: string; meet?: string }
   | { t: 'scene'; sceneId: SceneId }
   | { t: 'keepsake'; item: KeepsakeRec }
+  | { t: 'coupon'; id: string; at: number }
 export interface WireNote {
   id: string; text: string; phrase: string; paper: string; cover?: string
   unlockAt?: number; created: number; author: string; adventurous?: boolean
   drawing?: Drawing; mood?: string; alive?: boolean
   melody?: number[]; replyTo?: ReplyBond
+  openWhen?: string; riddle?: { q: string; a: string }; hideEta?: boolean
+  scratchText?: string; coupon?: { title: string; detail?: string; redeemedAt?: number }
+  stampId?: string
 }
 
 export async function send(p: PactRec, msg: Msg) {
@@ -444,12 +448,31 @@ function handle(p: PactRec, from: string, m: Msg) {
       }
       break
     }
+    case 'coupon': {
+      const n = db.notes.find(x => x.id === m.id && x.pact === p.id)
+      if (n && n.coupon && !n.coupon.redeemedAt) {
+        n.coupon = { ...n.coupon, redeemedAt: typeof m.at === 'number' ? m.at : Date.now() }
+        save()
+        notice(`🎟️ ${p.peer} 撕下并兑现了你的心意券「${n.coupon.title}」`)
+      }
+      break
+    }
   }
 }
 
 const clean = (n: WireNote): WireNote | null => {
   if (!n || typeof n !== 'object') return null
   const drawing = n.drawing ? cleanDrawing(n.drawing) : null
+  const riddle = n.riddle && typeof n.riddle.q === 'string' && typeof n.riddle.a === 'string' && n.riddle.q.trim() && n.riddle.a.trim()
+    ? { q: n.riddle.q.trim().slice(0, 60), a: n.riddle.a.trim().slice(0, 24) }
+    : undefined
+  const coupon = n.coupon && typeof n.coupon.title === 'string' && n.coupon.title.trim()
+    ? {
+        title: n.coupon.title.trim().slice(0, 28),
+        detail: n.coupon.detail ? String(n.coupon.detail).trim().slice(0, 60) : undefined,
+        redeemedAt: typeof n.coupon.redeemedAt === 'number' ? n.coupon.redeemedAt : undefined,
+      }
+    : undefined
   return {
     id: String(n.id).slice(0, 24),
     text: String(n.text ?? '').slice(0, 500),
@@ -465,6 +488,12 @@ const clean = (n: WireNote): WireNote | null => {
     alive: !!n.alive && !!drawing,
     melody: cleanMelody(n.melody),
     replyTo: cleanReplyBond(n.replyTo),
+    openWhen: n.openWhen ? String(n.openWhen).trim().slice(0, 32) : undefined,
+    riddle,
+    hideEta: !!n.hideEta,
+    scratchText: n.scratchText ? String(n.scratchText).trim().slice(0, 100) : undefined,
+    coupon,
+    stampId: n.stampId ? String(n.stampId).slice(0, 24) : undefined,
   }
 }
 const MAXN = 80
@@ -480,13 +509,24 @@ function addIncoming(p: PactRec, n0: WireNote, box?: string) {
     paper: n.paper, cover: n.cover, unlockAt: n.unlockAt, created: n.created, status: 'arrived', box,
     adventurous: n.adventurous, drawing: n.drawing, mood: n.mood, alive: n.alive,
     melody: n.melody, replyTo: n.replyTo, slowLanded: alreadyUnlocked,
+    openWhen: n.openWhen, riddle: n.riddle, hideEta: n.hideEta, scratchText: n.scratchText, coupon: n.coupon, stampId: n.stampId,
   })
 }
 const wire = (n: NoteRec): WireNote => ({
   id: n.id, text: n.text, phrase: n.phrase, paper: n.paper, cover: n.cover, unlockAt: n.unlockAt,
   created: n.created, author: n.author, adventurous: n.adventurous, drawing: n.drawing, mood: n.mood, alive: n.alive,
   melody: cleanMelody(n.melody), replyTo: cleanReplyBond(n.replyTo),
+  openWhen: n.openWhen, riddle: n.riddle, hideEta: n.hideEta, scratchText: n.scratchText, coupon: n.coupon, stampId: n.stampId,
 })
+
+export function redeemCoupon(n: NoteRec) {
+  if (!n.coupon || n.coupon.redeemedAt) return
+  const at = Date.now()
+  n.coupon = { ...n.coupon, redeemedAt: at }
+  save()
+  const p = pactOf(n.pact)
+  if (p) void send(p, { t: 'coupon', id: n.id, at })
+}
 
 // ---------------- 纸匣 ----------------
 export interface SealResult { box: BoxRec; link: string; code: string; delivered: boolean }
