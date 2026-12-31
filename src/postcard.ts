@@ -4,6 +4,7 @@ import { MOOD_CN } from './store'
 import { compose, PAPER } from './engine/compose'
 import { drawFold } from './engine/render'
 import { strokePaths, isEmptyDrawing, PAD_AR } from './drawing'
+import { embedPngText, LIVE_CHUNK_KEY, sealLiveLetter } from './stego'
 
 const FONT = '"LXGW WenKai Screen", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", serif'
 const SERIF = '"Source Han Serif SC", "Noto Serif SC", "Songti SC", "SimSun", serif'
@@ -55,8 +56,8 @@ function postmark(g: CanvasRenderingContext2D, x: number, y: number, date: strin
 
 const toBlob = (c: HTMLCanvasElement) => new Promise<Blob>((ok, bad) => c.toBlob(b => b ? ok(b) : bad(new Error('生成失败')), 'image/png'))
 
-/** 纸笺明信片：左边折物 + 画，右边字、邮票、邮戳 */
-export async function notePostcard(n: NoteRec, peer: string): Promise<Blob> {
+/** 纸笺明信片：左边折物 + 画，右边字、邮票、邮戳；内置 PNG tEXt 活信隐写 */
+export async function notePostcard(n: NoteRec, peer: string, opts?: { live?: boolean; passphrase?: string }): Promise<Blob> {
   if (document.fonts?.ready) { try { await document.fonts.ready } catch {} }
   const W = 1500, H = 1000
   const c = document.createElement('canvas'); c.width = W; c.height = H
@@ -105,7 +106,25 @@ export async function notePostcard(n: NoteRec, peer: string): Promise<Blob> {
   g.fillText(`折成了「${n.phrase}」${mood} · ${date}`, 820, H - 140)
   g.fillStyle = '#C8553D'; g.font = `600 26px ${SERIF}`; g.textAlign = 'right'
   g.fillText('凡几 · 想你一次，就折一只', W - 80, H - 90)
-  return toBlob(c)
+  if (opts?.live !== false) {
+    g.save()
+    g.fillStyle = 'rgba(200,85,61,0.12)'; g.strokeStyle = 'rgba(200,85,61,0.55)'; g.lineWidth = 1.6
+    g.fillRect(72, H - 92, 238, 38); g.strokeRect(72, H - 92, 238, 38)
+    g.fillStyle = '#B5493A'; g.font = `500 20px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'
+    g.fillText(opts?.passphrase?.trim() ? '✦ 含加密活信 · 拖入凡几拆封' : '✦ 含活信 · 拖入凡几可复活', 84, H - 73)
+    g.restore()
+  }
+  const rawBlob = await toBlob(c)
+  if (opts?.live === false) return rawBlob
+  try {
+    const sealed = await sealLiveLetter(n, opts?.passphrase || '')
+    const pngBytes = new Uint8Array(await rawBlob.arrayBuffer())
+    const out = embedPngText(pngBytes, LIVE_CHUNK_KEY, sealed)
+    const ab = out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer
+    return new Blob([ab], { type: 'image/png' })
+  } catch {
+    return rawBlob
+  }
 }
 
 /** 纸庭明信片：截下当前纸庭，镶进纸框 */

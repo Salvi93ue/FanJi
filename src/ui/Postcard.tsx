@@ -20,7 +20,10 @@ export function PostcardModal({ make, name, onClose }: { make: () => Promise<Blo
         {!url && !err && <div className="pc-wait"><span className="spin">✦</span> 正在印……</div>}
         {err && <div className="err">{err}</div>}
         {url && <img className="pc-img" src={url} alt="凡几明信片" />}
-        <div className="row" style={{ justifyContent: 'flex-end', marginTop: '.8rem' }}>
+        <div className="hint" style={{ marginTop: '.55rem', marginBottom: 0 }}>
+          ✦ 纸笺明信片已自动把折纸与旋律隐写进 PNG 原图里；把原图发给朋友后，拖进凡几首页「读明信片活信」就能当场复活！
+        </div>
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: '.6rem' }}>
           <span className="faint" style={{ marginRight: 'auto' }}>手机上会弹出分享，电脑上会保存成图片</span>
           <button className="btn" onClick={onClose}>先不要</button>
           <button className="btn zhu" disabled={!blob} onClick={async () => { if (blob) { await saveOrShare(blob, name); onClose() } }}>保存 / 分享</button>

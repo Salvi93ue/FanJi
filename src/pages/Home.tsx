@@ -8,6 +8,7 @@ import { BODIES } from '../engine/shapes'
 import { FoldCanvas } from '../ui/FoldCanvas'
 import { GardenView } from '../ui/GardenView'
 import { AuthCard } from '../ui/AuthModal'
+import { LiveLetterModal } from '../ui/LiveLetterModal'
 import { World } from '../engine/world'
 import { createPact } from '../sync'
 import { ensureDemo } from '../demo'
@@ -66,6 +67,7 @@ const MORE = [
 export function Home({ showPacts = false }: { showPacts?: boolean }) {
   useStore()
   const [newP, setNewP] = useState(false)
+  const [liveOpen, setLiveOpen] = useState(false)
   const signedIn = !!getAuthToken() && db.profile?.mode === 'account'
   if (!showPacts || !db.profile) {
     return (
@@ -82,6 +84,7 @@ export function Home({ showPacts = false }: { showPacts?: boolean }) {
                 <button className="btn zhu" onClick={() => document.getElementById('start')?.scrollIntoView({ behavior: 'smooth' })}>登录 / 注册，折第一只</button>
               )}
               <button className="btn" onClick={() => go('/play')}>先去试纸台试玩</button>
+              <button className="btn ghost" onClick={() => setLiveOpen(true)}>读明信片活信</button>
             </div>
           </div>
           <div className="scroll">向下 · 登录注册或体验纸庭</div>
@@ -138,6 +141,7 @@ export function Home({ showPacts = false }: { showPacts?: boolean }) {
           <DemoGarden />
         </section>
         <footer className="section faint" style={{ textAlign: 'center' }}>凡几 · 一个关于纸条、折纸和想念的小世界</footer>
+        {liveOpen && <LiveLetterModal onClose={() => setLiveOpen(false)} />}
       </div>
     )
   }
