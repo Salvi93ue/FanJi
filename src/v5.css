@@ -446,6 +446,41 @@ header.top {
 }
 .coupon-stamp small { font-size: .64rem; font-weight: 400; }
 
+/* ---------- 纸庭宣纸画框装裱质感精修 & 邮印簿齿孔邮票卡 ---------- */
+.app .garden {
+  border: 1px solid rgba(130, 96, 62, .26);
+  box-shadow: 0 18px 42px -20px rgba(52, 36, 18, .36), inset 0 0 0 5px rgba(251, 247, 238, .62), inset 0 0 28px rgba(68, 48, 26, .08);
+  border-radius: 14px;
+}
+.garden .hud .chip,
+.garden .tools,
+.garden .conjure {
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(130, 96, 62, .16);
+}
+.stamp-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem;
+}
+.stamp-card {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: .32rem;
+  padding: .8rem .6rem; border-radius: 4px;
+  background: #fbf7ee;
+  border: 2px dashed rgba(130, 96, 62, .32);
+  box-shadow: 0 2px 8px -4px rgba(60, 40, 20, .2);
+  opacity: .56; transition: transform .18s, border-color .18s, opacity .18s;
+}
+.stamp-card.got { opacity: 1; cursor: pointer; }
+.stamp-card.got:hover { transform: translateY(-2px); border-color: var(--zhu); }
+.stamp-card.on { border-style: solid; border-color: var(--zhu); background: #fffaf1; }
+.stamp-seal {
+  width: 42px; height: 42px; border-radius: 4px; color: #fbf3ea;
+  font-family: var(--serif); font-size: 1.25rem; font-weight: 700;
+  display: grid; place-items: center; transform: rotate(-4deg);
+  box-shadow: inset 0 0 0 2px rgba(251, 243, 234, .45);
+}
+.stamp-name { font-family: var(--serif); font-weight: 600; font-size: .95rem; color: var(--ink); }
+.stamp-rule { font-size: .74rem; color: var(--ink2); line-height: 1.4; }
+
 /* 页脚 · 工信部 ICP 备案号（低调居中） */
 .site-icp {
   margin-top: auto; padding: 1.1rem 1rem 1.3rem; text-align: center;

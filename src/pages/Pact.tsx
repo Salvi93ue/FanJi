@@ -23,6 +23,7 @@ import { go, toast, useStore } from '../App'
 import { PactStrip } from '../ui/PactStrip'
 import { PostcardModal } from '../ui/Postcard'
 import { memoryScrollPostcard } from '../postcard'
+import { evaluateStamps } from '../stamps'
 import { todayPrompt, todayFortune, FORTUNES, MOOD_LINES, festivalToday, ymd, NUDGES } from '../prompts'
 import { drainQueue, nudgeCounts } from '../store'
 
@@ -504,6 +505,19 @@ function Write({ p }: { p: PactRec }) {
           </div>
 
           <label className="row faint" style={{ marginTop: '.55rem', cursor: 'pointer' }}><input type="checkbox" checked={adv} onChange={e => setAdv(e.target.checked)} />允许它冒险（难过的纸笺默认受保护，不会被吞、不怕雷）</label>
+          <div style={{ marginTop: '.45rem' }}>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => {
+                const worry = window.prompt('情绪告别折袋：写一句今天想放下的烦恼（仅本机释放，不会寄给对方）')
+                if (worry && worry.trim()) {
+                  sfx.fold()
+                  toast('🍃 已折进告别袋并盖上「放飞」印章，愿此刻轻松一些')
+                }
+              }}
+            >🍃 写进情绪告别折袋</button>
+          </div>
         </div>
       </div>
       <div className="col">
@@ -1125,7 +1139,7 @@ function Book({ p }: { p: PactRec }) {
         <button type="button" className={'dj-btn' + (favOnly ? ' on' : '')} onClick={() => setFavOnly(v => !v)} aria-label="只看收藏">收藏</button>
         <button type="button" className="dj-btn" onClick={() => setScrollCard(true)} title="把当前纸约的往来纸笺与合折信物导出为宣纸回忆长图">回忆长图</button>
       </div>
-      <div className="subtabs">{[['recv', `已拆开的信 ${recv.length}`], ['sent', `送出的 ${sent.length}`], ['diary', '纸庭日记'], ['codex', '反应图鉴'], ['stats', '凡几']].map(([k, n]) => <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>)}</div>
+      <div className="subtabs">{[['recv', `已拆开的信 ${recv.length}`], ['sent', `送出的 ${sent.length}`], ['diary', '纸庭日记'], ['codex', '反应图鉴'], ['stamps', '邮印簿'], ['stats', '凡几']].map(([k, n]) => <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>)}</div>
       {sub === 'diary' && (w.diary.length === 0 ? <div className="paper empty">纸庭里还没发生过什么。</div> : (
         <div className="diary">{w.diary.slice().reverse().slice(0, 120).map((d, i) => (
           <div key={i} className={'paper d' + (d.len >= 4 ? ' long' : '')}>
@@ -1190,6 +1204,35 @@ function Book({ p }: { p: PactRec }) {
               </div>
             )
           })}{list.length === 0 && <div className="paper empty">{searching ? '没有找到这样的纸笺。' : '还没有。'}</div>}</div>
+        </div>
+      )}
+      {sub === 'stamps' && (
+        <div className="paper" style={{ padding: '1rem' }}>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: '.7rem', flexWrap: 'wrap' }}>
+            <div>
+              <b>邮印簿 · 双人纸艺邮票成就</b>
+              <div className="faint" style={{ fontSize: '.82rem' }}>两人互动自然解锁，点击任意已解锁邮票即可选为信封贴票</div>
+            </div>
+            <span className="tag">已集齐 {evaluateStamps(p, all).filter(x => x.unlocked).length} / 12</span>
+          </div>
+          <div className="stamp-grid">
+            {evaluateStamps(p, all).map(st => {
+              const active = p.activeStamp === st.id
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  disabled={!st.unlocked}
+                  className={'stamp-card' + (st.unlocked ? ' got' : '') + (active ? ' on' : '')}
+                  onClick={() => { p.activeStamp = st.id; save(); sfx.crease(); toast(`已将「${st.name}」设为信封贴票`) }}
+                >
+                  <span className="stamp-seal" style={{ background: st.unlocked ? st.color : '#bfb7a8' }}>{st.glyph}</span>
+                  <div className="stamp-name">{st.name}{active ? ' · 贴票中' : ''}</div>
+                  <div className="stamp-rule">{st.unlocked ? st.reward : st.rule}</div>
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
       {sub === 'stats' && <Stats all={all} p={p} />}
