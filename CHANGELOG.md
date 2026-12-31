@@ -17,6 +17,22 @@
 
 ## 2026-12-31 · 狂想创新、大模型接入与体验运维升级（独立提交）
 
+### 24. 扩充 25 条新词库专属反应规则（总计 252 条）与首页 1,581 词汇数展示
+- **提交**：`2952055` — `feat(rules): add 25 new cozy reaction rules and display full 1581-word lexicon count on Home`
+- **变更内容**：
+  - `src/engine/rules.ts` 新增 25 条围绕新词库的温柔互动规则（卡皮巴拉佛系顶果/镇定场、海獭牵手防飘走、小熊猫举手装凶、樱花落盏、桂落轻舟、黑胶听雨/起舞、露营围炉、夏夜仙女棒、晚霞染纸、星河许愿、良言生花等），总反应规则达 **252 条**（138 接触 + 114 元素）。
+  - 首页试玩说明同步更新为展示真实 **1,581 个词汇（263 类物象）**。
+- **涉及文件**：`src/engine/rules.ts`、`src/pages/Home.tsx`
+- **单点回退**：`git revert 2952055`
+
+### 23. 连锁红线去杂乱与纸庭立体纸雕灯箱质感升级
+- **提交**：`c9dc3a3` — `feat(render): declutter combo threads and upgrade paper-cut lightbox mountains & cotton ground`
+- **变更内容**：
+  - 优化 `drawThreads`：同屏最多显示最近 2 条活跃连锁、每条最多连最后 4 个去重节点、改为柔虚丝线并在 4.2 秒平滑淡出，彻底解决高连锁时红线织网杂乱问题。
+  - 纸庭叠山升级为「垂直青绿水墨渐变 + 层叠纸雕投影 + 宣纸切口高光边」，前景地面新增厚棉纸顶边阴影与二次坡度等高暗纹。
+- **涉及文件**：`src/engine/render.ts`
+- **单点回退**：`git revert c9dc3a3`
+
 ### 22. 纸庭 Canvas 视效深度美化（水面倒影、氛围微光与画卷落款小印）
 - **提交**：`6107776` — `feat(render): add water reflections, ambient light motes and traditional scroll seal to garden`
 - **变更内容**：
