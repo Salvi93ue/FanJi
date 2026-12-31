@@ -224,7 +224,7 @@ function animPart(tr: Tri, p: number[], t: number, walk: number, o: DrawOpts) {
     case 'leg2': return p.map((v, i) => i % 2 === 0 ? v - walk * 3 * (p[i + 1] > -5 ? 1 : 0.3) : v)
     case 'spin': { const pv = tr.pivot ?? [0, (tr.cy < -10 ? tr.cy : 0)]; return rot(t * (o.spin ?? 0.6), pv[0], pv[1] === tr.cy ? 0 : pv[1]) }
     case 'flame': return p.map((v, i) => i % 2 ? v * (1 + Math.sin(t * 18 + i) * 0.08) : v + Math.sin(t * 13 + i) * 0.8)
-    case 'canopy': return p.map((v, i) => i % 2 === 0 ? v + Math.sin(t * 1.3 + p[i + 1] * 0.05) * 1.2 : v)
+    case 'canopy': return p
     case 'head': {
       const gaze = o.gaze ?? 0
       if (gaze > 0.01) return rot(-0.22 * gaze, tr.cx, tr.cy + 10)
@@ -745,10 +745,9 @@ function drawSceneMidground(
     for (const bx of [260, 290, 845, 895, 1650, 1690, 2060]) {
       const px = X(bx), gy = Y(w.groundY(bx))
       if (px < -80 || px > vw + 80) continue
-      const sway = Math.sin(t * 0.9 + bx * 0.02) * 4 * z
       ctx.beginPath()
-      ctx.moveTo(px - 2.5 * z, gy); ctx.lineTo(px - 1.5 * z + sway, gy - 115 * z)
-      ctx.lineTo(px + 2 * z + sway, gy - 115 * z); ctx.lineTo(px + 2.5 * z, gy); ctx.closePath(); ctx.fill()
+      ctx.moveTo(px - 2.5 * z, gy); ctx.lineTo(px - 1.5 * z, gy - 115 * z)
+      ctx.lineTo(px + 2 * z, gy - 115 * z); ctx.lineTo(px + 2.5 * z, gy); ctx.closePath(); ctx.fill()
     }
     // 浅拱纸桥（跨越溪面，背景层不遮挡实体落脚）
     const bl = sl - 22, br = sr + 22
@@ -1088,8 +1087,7 @@ function drawSceneForeground(
         const u = i / 6
         const lx = (1 - u) * (1 - u) * X(ax) + 2 * (1 - u) * u * X((ax + bx) * 0.5) + u * u * X(bx)
         const ly = (1 - u) * (1 - u) * yA + 2 * (1 - u) * u * midY + u * u * yB
-        const sway = Math.sin(t * 1.9 + i * 1.1 + ax * 0.01) * (2.5 + Math.abs(w.wind(ax)) * 2.5) * z
-        const gx = lx + sway, gy = ly + 11 * z
+        const gx = lx, gy = ly + 11 * z
         if (anyLit || night > 0.35) {
           const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, 22 * z)
           glow.addColorStop(0, `rgba(255,190,104,${0.32 + night * 0.25})`)
@@ -1192,9 +1190,10 @@ function drawCutout(ctx: CanvasRenderingContext2D, art: Cutout, px: number, py: 
   const k = H / art.h
   const W = art.w * k
   const ph = t * 8 + e.phase
-  const hop = moving ? Math.abs(Math.sin(ph)) * H * 0.07 : flying ? Math.sin(t * 2.4 + e.phase) * H * 0.05 : 0
-  const tilt = (moving ? Math.sin(ph) * 0.09 : Math.sin(t * 1.4 + e.phase) * 0.035) + pokeTilt
-  const sq = moving ? 1 + Math.sin(ph * 2) * 0.035 : 1 + Math.sin(t * 2 + e.phase) * 0.012
+  const isStatic = e.c.move === 'static' || e.scenery
+  const hop = isStatic ? 0 : moving ? Math.abs(Math.sin(ph)) * H * 0.07 : flying ? Math.sin(t * 2.4 + e.phase) * H * 0.05 : 0
+  const tilt = isStatic ? 0 : (moving ? Math.sin(ph) * 0.09 : Math.sin(t * 1.4 + e.phase) * 0.035) + pokeTilt
+  const sq = isStatic ? 1 : moving ? 1 + Math.sin(ph * 2) * 0.035 : 1 + Math.sin(t * 2 + e.phase) * 0.012
   const pop = e.fold < 1 ? (() => { const x = e.fold; const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) })() : 1
   if (!flying && e.c.move !== 'float') { ctx.fillStyle = 'rgba(40,30,20,0.14)'; ctx.beginPath(); ctx.ellipse(px, py + 1, W * 0.36 * Math.max(0.2, pop) * pokeSx, 3.5, 0, 0, Math.PI * 2); ctx.fill() }
   ctx.save()
@@ -1262,8 +1261,8 @@ function drawSpecialPaperEnt(ctx: CanvasRenderingContext2D, e: Ent, px: number, 
     ctx.lineWidth = 3.5
     ctx.beginPath(); ctx.moveTo(-2, -30); ctx.quadraticCurveTo(-24, -40, -32, -56); ctx.stroke()
     ctx.beginPath(); ctx.moveTo(2, -42); ctx.quadraticCurveTo(22, -52, 30, -68); ctx.stroke()
-    // 朱砂红梅瓣 + 轻雪点
-    const sway = Math.sin(t * 1.4 + e.phase) * 1.4
+    // 朱砂红梅瓣 + 轻雪点（稳固扎根，不左右摇摆）
+    const sway = 0
     const buds = [[-30, -56], [-18, -46], [-10, -62], [4, -56], [16, -54], [28, -68], [18, -72], [-4, -74]]
     for (let i = 0; i < buds.length; i++) {
       const [bx, by] = buds[i]
@@ -1334,7 +1333,7 @@ function drawEnt(ctx: CanvasRenderingContext2D, w: World, e: Ent, px: number, py
     const wave = Math.sin(k * Math.PI * 2.5) * Math.exp(-k * 3.8)
     pokeSx = 1 + wave * 0.24
     pokeSy = 1 - wave * 0.22
-    pokeTilt = Math.sin(k * Math.PI * 2) * (1 - k) * 0.14
+    pokeTilt = (e.c.move === 'static' || e.scenery) ? 0 : Math.sin(k * Math.PI * 2) * (1 - k) * 0.14
     // 柔暖纸圈波纹反馈
     ctx.save()
     ctx.strokeStyle = `rgba(200,85,61,${0.48 * (1 - k)})`
