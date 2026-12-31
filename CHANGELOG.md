@@ -17,6 +17,27 @@
 
 ## 2026-12-31 · 狂想创新、大模型接入与体验运维升级（独立提交）
 
+### 22. 纸庭 Canvas 视效深度美化（水面倒影、氛围微光与画卷落款小印）
+- **提交**：`6107776` — `feat(render): add water reflections, ambient light motes and traditional scroll seal to garden`
+- **变更内容**：
+  - 有水域场景新增折纸与亮灯灯笼的水面波纹柔光倒影；五境按昼夜与景致飘散氛围浮尘微光；画布四周叠入温润宣纸柔影暗角与右下角传统朱砂场景落款小印（溪岸/云台/夜市/汤泉/星海）。
+- **涉及文件**：`src/engine/render.ts`
+- **单点回退**：`git revert 6107776`
+
+### 21. 本地离线词典扩充至 1,581 词（263 项物象）
+- **提交**：`5b05832` — `feat(lexicon): expand local Chinese dictionary past 1,000 offline foldable words`
+- **变更内容**：
+  - 新增卡皮巴拉、海獭、小熊猫、樱花、桂花、抹茶、提拉米苏、黑胶、沙漏、露营帐篷、仙女棒、晚霞、银河等高人气日常/诗意物象及高频同义词；可直出词汇从 572 扩至 **1,581 词**（gzip 仅增约 7.5 KB，离线毫秒级解析）。
+- **涉及文件**：`src/engine/lexicon.ts`
+- **单点回退**：`git revert 5b05832`
+
+### 20. 300 DPI A4 可打印折纸展开图扩充至 20 种传统经典模具
+- **提交**：`d862821` — `feat(print): expand 300-DPI A4 printable origami crease patterns to 20 traditional templates`
+- **变更内容**：
+  - 新增蝴蝶（水雷型）、弹跳青蛙、郁金香、重瓣莲花（双层坐垫型）、四叶风车、游动金鱼、小鲸鱼（风筝型）、猫/狗/狐狸头、和平鸽、小房子（橱柜型）、实用小茶杯、纸头盔、东南西北许愿星、三段小松树等 14 种真实传统折纸展开图与折法步骤，总计覆盖 **20 套展开图 + 11 种关联造型**。
+- **涉及文件**：`src/printBook.ts`
+- **单点回退**：`git revert d862821`
+
 ### 19. 加密云匣 12 词中文纸签助记词与到信无正文邮件轻提醒
 - **提交**：`6c3cf0d` — `feat(security): add 12-word Chinese mnemonic recovery and zero-knowledge letter email nudge`
 - **变更内容**：
