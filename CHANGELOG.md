@@ -15,6 +15,53 @@
 
 ---
 
+## 2026-12-31 · 狂想创新、大模型接入与体验运维升级（独立提交）
+
+### 10. 邮箱自助换绑与管理台统计/筛选/附图预览
+- **提交**：`c18ed97` — `feat(ops): add verified email rebind, admin stats overview, status filter and screenshot preview`
+- **变更内容**：
+  - 已验证绑定邮箱的账号可在设置中凭「当前密码 + 新邮箱验证码」自助换绑邮箱（拒绝重复绑定同一邮箱或他人已占邮箱）。
+  - 管理台新增服务状态概览（`GET /api/admin/stats`：账号总数、反馈总数、待处理数、近 7 天新增）。
+  - 管理台反馈列表支持按「全部 / 待处理 / 已处理」筛选（`GET /api/admin/feedback?status=...`），并支持按需展开查看反馈附带的压缩截图。
+- **涉及文件**：`server/db.mjs`、`server/server.mjs`、`src/App.tsx`、`src/ui/AdminLogin.tsx`、`scripts/server-test.mjs`
+- **单点回退**：`git revert c18ed97`
+
+### 9. 笺谱回忆长图、手绘贴纸库与云备份半自动提醒
+- **提交**：`4173b28` — `feat(ux): add memory scroll postcard, hand-drawn sticker library and backup reminder`
+- **变更内容**：
+  - 笺谱新增「回忆长图」导出（`memoryScrollPostcard`），将纸约互寄纸笺数、两相回折次数、双人合折信物与近期纸笺绘成宣纸竖卷 PNG。
+  - 手绘板新增「存贴纸」与「我的贴纸」复用栏（本地保存最多 12 张个人手绘印章贴纸，一键盖章复用）。
+  - 已登录账号新增 ≥3 封未备份纸笺时，顶栏设置图标自动给出上传加密云匣轻提醒。
+- **涉及文件**：`src/postcard.ts`、`src/pages/Pact.tsx`、`src/ui/DrawingPad.tsx`、`src/App.tsx`
+- **单点回退**：`git revert 4173b28`
+
+### 8. 2.5D 透视折痕折叠与拆信摊平动画（含重看展信）
+- **提交**：`2c8006a` — `feat(origami): upgrade fold/unfold to 2.5D perspective crease animation with replay`
+- **变更内容**：
+  - 纯 Canvas 2D 手写 2.5D 铰链旋转透视投影、纸背正反区分、动态朗伯受光与山/谷双色折痕宣纸底图，零外部 3D 依赖。
+  - 拆信页右上角新增「重看展信」按钮，可随时回放折纸沿折痕摊平回宣纸信笺的全过程。
+- **涉及文件**：`src/engine/render.ts`、`src/ui/Letter.tsx`
+- **单点回退**：`git revert 2c8006a`
+
+### 7. 「一图藏一信」明信片 PNG 加密活信隐写与拖图复活
+- **提交**：`cc4d937` — `feat(stego): embed encrypted live letters in postcard PNGs with drag-and-drop restore`
+- **变更内容**：
+  - 新增纯原生 PNG `tEXt` 数据块与 CRC32 隐写模块 `src/stego.ts`，导出的纸笺明信片 PNG 自动内嵌折纸、正文、手绘与八音盒旋律（支持端到端口令加密）。
+  - 首页新增「读明信片活信」入口与拖拽弹窗 `LiveLetterModal.tsx`，拖入原图即可当场折出纸物、响起旋律并一键投入试纸台。
+- **涉及文件**：`src/stego.ts`、`src/ui/LiveLetterModal.tsx`、`src/postcard.ts`、`src/ui/Postcard.tsx`、`src/pages/Home.tsx`
+- **单点回退**：`git revert cc4d937`
+
+### 6. 外部大模型「网站 + 密钥」一键预设与 AI 参数化造新折纸
+- **提交**：`499a340` — `feat(ai): add OpenAI-compatible presets, direct/pinned transport and AI parametric origami`
+- **变更内容**：
+  - 设置页「灵思 AI」内置 DeepSeek、硅基流动、Kimi、通义千问、OpenAI 与自定义 HTTPS 网站一键预设，支持显隐密钥与「试折一词 · 测试连通」（展示模型名、毫秒延迟与通道）。
+  - 默认采用浏览器直连（密钥不出设备、零服务端转发风险）；服务端代理同步升级为 DNS 解析固定 IP 建连 + 严禁 3xx 重定向，彻底封堵 DNS 重绑定 SSRF。
+  - 新增 `src/engine/polySanitize.ts` 几何消毒器与 `/api/ai/craft`：大模型可直接生成 4~10 个 2D 多边形折面，归一化落地渲染并自动收录至试纸台「我的 AI 造物图鉴」。
+- **涉及文件**：`server/ai.mjs`、`src/ai.ts`、`src/engine/polySanitize.ts`、`src/engine/types.ts`、`src/engine/render.ts`、`src/App.tsx`、`src/pages/Other.tsx`、`scripts/server-test.mjs`
+- **单点回退**：`git revert 499a340`
+
+---
+
 ## 2026-12-23 · 独立更新拆分
 
 ### 5. 反馈处理结果站内通知与作者回复
