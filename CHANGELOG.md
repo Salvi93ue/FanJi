@@ -17,6 +17,28 @@
 
 ## 2026-12-31 · 狂想创新、大模型接入与体验运维升级（独立提交）
 
+### 27. 新增 107 条热梗/美食/国风/治愈系接触反应规则（总计 359 条）
+- **提交**：`b68a12f` — `feat(rules): add 107 meme, foodie, guofeng and cozy contact rules (359 total)`
+- **变更内容**：
+  - 新增 `src/engine/rulesExtra.ts`，覆盖奶龙遇青蛙→奶蛙进化、电子木鱼功德+1、牛来好彩头、胆子肥嘟嘟不惧雷火、蒜鸟劝和、喝碗丝瓜汤降火、高雅企鹅舞、古法手搓、线条小狗贴贴、乌萨奇呀哈蹦高、吗喽炫蕉、鼠鼠囤粮、哈基米开唱、招财猫×锦鲤欧皇暴击、全糖去冰奶茶续命、雪夜鸳鸯火锅、杠上开花麻将、江南油纸伞、月下抚琴、千里江山、公园二十分钟等 107 条新接触规则，总反应规则达 **359 条**（245 接触 + 114 元素）。
+- **涉及文件**：`src/engine/rulesExtra.ts`、`src/engine/rules.ts`
+- **单点回退**：`git revert b68a12f`
+
+### 26. 本地离线词库量级跃升至 6,386 个不重复词汇（321 类物象）
+- **提交**：`eaeae01` — `feat(lexicon): expand offline lexicon to 6386 unique words and 321 categories`
+- **变更内容**：
+  - 新增 `src/engine/lexiconExtra.ts` 与 `src/engine/lexiconExtra2.ts`，融合 2024–2026 全网健康热梗（奶龙、奶蛙、牛来、胆子肥嘟嘟、蒜鸟、丝瓜汤、高雅人士、手搓/古法、活人感、豆包型人格、电子木鱼、线条小狗、吉伊卡哇/乌萨奇、露比、吗喽、鼠鼠、哈基米/猫meme、一二布布、三丽鸥、脆皮大学生、电子布洛芬）、中华各地美食奶茶火锅、麻将桌游露营滑板、新中式非遗名胜、萌宠细分、花草蔬果、二十四节气与深空天文。
+  - 全量 ≥ 2 字去重构建，gzip 增量仅约 +39 KB，情绪测试 130/130 零冲突通过。
+- **涉及文件**：`src/engine/lexiconExtra.ts`、`src/engine/lexiconExtra2.ts`、`src/engine/lexicon.ts`
+- **单点回退**：`git revert eaeae01`
+
+### 25. 新增 28 种原创几何折纸折法造型（总计 141 种）
+- **提交**：`2b9a55b` — `feat(shapes): add 28 original origami silhouettes for trending memes, food and guofeng`
+- **变更内容**：
+  - 新增 `src/engine/shapesExtra.ts`：包含奶龙、奶蛙、电子木鱼、牛来小牛、肥嘟嘟袋鼠团、蒜鸟、线条小狗、长耳兔团（乌萨奇风）、吗喽小猴、珍珠奶茶杯、冰糖葫芦、麻将牌、黑胶唱片机、沙漏、热气球、摩天轮、小灯塔、油纸伞、琵琶古琴、青花瓷瓶、玉佩平安扣、露营帐篷、滑板、游戏手柄、招财猫、大锦鲤、许愿流星、鸳鸯火锅。
+- **涉及文件**：`src/engine/shapesExtra.ts`、`src/engine/shapes.ts`
+- **单点回退**：`git revert 2b9a55b`
+
 ### 24. 扩充 25 条新词库专属反应规则（总计 252 条）与首页 1,581 词汇数展示
 - **提交**：`2952055` — `feat(rules): add 25 new cozy reaction rules and display full 1581-word lexicon count on Home`
 - **变更内容**：
