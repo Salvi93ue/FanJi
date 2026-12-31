@@ -74,9 +74,12 @@ export function Letter({ note, pact, onClose, onRelease, review }: { note: NoteR
         {phase === 'read' && (
           <div className="paper crease sheet-open fadeup" style={{ background: `hsl(${pp.h} ${Math.min(pp.s, 35)}% ${Math.max(88, pp.l)}%)` }}>
             <button className="x" onClick={keep}>×</button>
-            <div className="faint">
-              {note.from === 'me' ? '你' : note.author} 写于 {when} · 折成了「{note.phrase}」
-              {note.mood && MOOD_CN[note.mood] ? <> · <span className="tag">{MOOD_CN[note.mood]}</span></> : null}
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '.4rem', paddingRight: '2rem' }}>
+              <div className="faint">
+                {note.from === 'me' ? '你' : note.author} 写于 {when} · 折成了「{note.phrase}」
+                {note.mood && MOOD_CN[note.mood] ? <> · <span className="tag">{MOOD_CN[note.mood]}</span></> : null}
+              </div>
+              <button type="button" className="btn ghost sm" onClick={() => { sfx.unfold(); setPhase('unfold') }} title="重看 2.5D 折痕展信动画">重看展信</button>
             </div>
             {note.replyTo && (
               <div className="bond-ribbon">

@@ -99,22 +99,31 @@ export function drawFold(ctx: CanvasRenderingContext2D, body: string, look: Look
     ctx.shadowColor = `rgba(255,214,120,${0.78 * o.glow})`
     ctx.shadowBlur = 18 * o.glow / Math.max(0.3, o.scale)
   }
-  // 折叠动画：先出现一张方纸，再一片片翻折到位
-  const tA = clamp(fold / 0.22), tB = clamp((fold - 0.18) / 0.72)
+  // 2.5D 折痕折叠动画：先铺开带山谷折痕的方形宣纸，再沿各折面铰链做透视翻转与朗伯受光
+  const tA = clamp(fold / 0.22), tB = clamp((fold - 0.16) / 0.76)
   if (fold < 1) {
-    const a = 1 - clamp((fold - 0.3) / 0.35)
+    const a = 1 - clamp((fold - 0.32) / 0.38)
     if (a > 0) {
       const sc = ease(tA)
       ctx.save()
-      ctx.translate(cx, cy); ctx.rotate((1 - sc) * -0.6); ctx.scale(sc, sc)
+      ctx.translate(cx, cy); ctx.rotate((1 - sc) * -0.45); ctx.scale(sc, sc)
       ctx.globalAlpha *= a
-      ctx.fillStyle = hsl(paper); ctx.strokeStyle = 'rgba(60,40,20,0.18)'; ctx.lineWidth = 0.8 / o.scale
-      ctx.fillRect(-S / 2, -S / 2, S, S)
-      ctx.beginPath(); ctx.moveTo(-S / 2, -S / 2); ctx.lineTo(S / 2, S / 2); ctx.moveTo(S / 2, -S / 2); ctx.lineTo(-S / 2, S / 2); ctx.moveTo(0, -S / 2); ctx.lineTo(0, S / 2); ctx.moveTo(-S / 2, 0); ctx.lineTo(S / 2, 0); ctx.stroke()
+      // 宣纸微影 + 纸面底色
+      ctx.fillStyle = 'rgba(55,38,20,0.10)'; ctx.fillRect(-S / 2 + 2.5, -S / 2 + 3.5, S, S)
+      ctx.fillStyle = hsl(paper); ctx.strokeStyle = 'rgba(72,50,28,0.28)'; ctx.lineWidth = 0.9 / o.scale
+      ctx.fillRect(-S / 2, -S / 2, S, S); ctx.strokeRect(-S / 2, -S / 2, S, S)
+      // 山折线（对角实线，暖赭色）
+      ctx.strokeStyle = 'rgba(181,73,58,0.28)'; ctx.lineWidth = 0.85 / o.scale
+      ctx.beginPath(); ctx.moveTo(-S / 2, -S / 2); ctx.lineTo(S / 2, S / 2); ctx.moveTo(S / 2, -S / 2); ctx.lineTo(-S / 2, S / 2); ctx.stroke()
+      // 谷折线（十字虚线，墨青色）
+      ctx.strokeStyle = 'rgba(62,107,110,0.34)'; ctx.setLineDash([4 / o.scale, 3 / o.scale])
+      ctx.beginPath(); ctx.moveTo(0, -S / 2); ctx.lineTo(0, S / 2); ctx.moveTo(-S / 2, 0); ctx.lineTo(S / 2, 0); ctx.stroke()
+      ctx.setLineDash([])
       ctx.restore()
     }
   }
   const n = sh.tris.length
+  const focal = Math.max(W, H, 40) * 2.6
   const wet = o.wet ?? 0, frozen = o.frozen ?? 0, scorch = o.scorch ?? 0, snowy = o.snowy ?? 0, tint = o.tint ?? 0
   const night = o.night ?? 0
   const walk = o.moving ? Math.sin(t * 10) : 0
@@ -124,28 +133,37 @@ export function drawFold(ctx: CanvasRenderingContext2D, body: string, look: Look
     if (o.unlitLamp && tr.part === 'flame') continue
     let pts = tr.p
     if (tr.part && fold >= 1) pts = animPart(tr, pts, t, walk, o)
-    let flip = 1, back = false
+    let back = false, foldShade = 0
     if (fold < 1) {
-      const d = (tr.order / n) * 0.45
-      const p = ease(clamp((tB - d) / 0.45))
+      const d = (tr.order / n) * 0.44
+      const p = ease(clamp((tB - d) / 0.48))
       if (p <= 0) continue
+      const theta = Math.PI * (1 - p)
+      const cosT = Math.cos(theta), sinT = Math.sin(theta)
+      const ux = Math.cos(tr.axis), uy = Math.sin(tr.axis)
+      back = cosT < 0
+      foldShade = sinT * 11 - (1 - Math.abs(cosT)) * 6
       const np: number[] = []
       for (let k = 0; k < pts.length; k += 2) {
         const fx = pts[k], fy = pts[k + 1]
         const sx0 = cx + (fx - cx) / W * S, sy0 = cy + (fy - cy) / H * S
-        np.push(sx0 + (fx - sx0) * p, sy0 + (fy - sy0) * p)
+        const bx = sx0 + (fx - sx0) * p, by = sy0 + (fy - sy0) * p
+        const lx = bx - tr.cx, ly = by - tr.cy
+        const along = lx * ux + ly * uy
+        const perp = -lx * uy + ly * ux
+        const perp3 = perp * cosT
+        const z3 = perp * sinT
+        const persp = focal / Math.max(focal * 0.48, focal - z3)
+        np.push(tr.cx + (along * ux - perp3 * uy) * persp, tr.cy + (along * uy + perp3 * ux) * persp)
       }
       pts = np
-      const c = Math.cos(Math.PI * p)
-      flip = Math.max(0.06, Math.abs(c)); back = c > 0
-      if (flip < 0.999) pts = squash(pts, tr.axis, flip)
     }
     let col = roleColor(tr.role, look)
-    if (back) col = paper
+    if (back) col = [paper[0], Math.max(8, paper[1] - 5), clamp(paper[2] - 4 + foldShade * 0.6, 74, 98)]
     else {
       if (look.rainbow || tint > 0) col = mix(col, [(col[0] + i * 37 + t * 40) % 360, 75, 66], look.rainbow ? 0.85 : tint * 0.8)
       if (look.gold) col = mix(col, [45, 85, 58 + (tr.dl > 0 ? 15 : 0)], 0.4)
-      col = [col[0], col[1], col[2] + tr.dl]
+      col = [col[0], col[1], col[2] + tr.dl + foldShade * 0.55]
       // 未点亮的灯笼/蜡烛：退成素雅宣纸原色，与点亮后的暖橘透光形成鲜明对照
       if (o.unlitLamp && (tr.role === 'm' || tr.role === 'l' || tr.role === 'glow')) {
         col = mix(col, [38, 16, 86], 0.58)
