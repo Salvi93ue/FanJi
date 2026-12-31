@@ -574,11 +574,13 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, cam: Cam, vw:
     ctx.globalCompositeOperation = 'source-over'
   }
 
-  // 15. 雨天微雾与湿纸晕墨水痕
+  // 15. 雨天微雾、湿纸晕墨水痕与五境氛围浮尘微光
   if (rainy > 0.05) { ctx.fillStyle = `rgba(90,104,126,${0.12 * rainy})`; ctx.fillRect(0, 0, vw, vh) }
+  if (wy !== null && sl !== null && sr !== null) drawWaterReflections(ctx, w, X, Y, z, t, vw, night, wy, sl, sr)
+  drawAmbientMotes(ctx, sid, vw, vh, t, night)
   drawWetPaperStains(ctx, vw, vh, t, w.rainLevel, sid === 'onsen', night)
 
-  // 16. 统一轻宣纸纹理（0.05~0.075 温润实体纸感，不发灰不糊画）
+  // 16. 统一轻宣纸纹理（0.05~0.075 温润实体纸感）+ 画卷柔影暗角与落款小印
   const pat = paperPattern(ctx)
   if (pat) {
     ctx.save()
@@ -587,6 +589,84 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, cam: Cam, vw:
     ctx.fillRect(0, 0, vw, vh)
     ctx.restore()
   }
+  drawScrollFinish(ctx, sid, vw, vh, night)
+}
+
+function drawWaterReflections(
+  ctx: CanvasRenderingContext2D, w: World,
+  X: (x: number) => number, Y: (y: number) => number,
+  z: number, t: number, vw: number, night: number,
+  wy: number, sl: number, sr: number,
+) {
+  const waterScreenY = Y(wy)
+  ctx.save()
+  for (const e of w.ents) {
+    if (e.inside || e.x < sl - 40 || e.x > sr + 40) continue
+    const px = X(e.x)
+    if (px < -80 || px > vw + 80) continue
+    const distAbove = Math.max(0, wy - e.y)
+    if (distAbove > 210) continue
+    const fade = (1 - distAbove / 210) * (e.s.lit || night > 0.35 ? 0.24 : 0.13)
+    const rw = Math.max(10, e.r * z * 0.85)
+    const rh = Math.max(5, e.r * z * 0.32)
+    const sway = Math.sin(t * 2.1 + e.x * 0.03) * 4 * z
+    const col = e.s.lit ? `rgba(255,204,122,${fade * 1.4})` : hsl([e.c.look.h, Math.min(55, e.c.look.s), Math.min(76, e.c.look.l)], fade)
+    ctx.fillStyle = col
+    for (let k = 0; k < 3; k++) {
+      const ry = waterScreenY + (6 + k * 7) * z
+      const scale = 1 - k * 0.22
+      ctx.beginPath()
+      ctx.ellipse(px + sway * (1 + k * 0.35), ry, rw * scale, rh * 0.45, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  ctx.restore()
+}
+
+function drawAmbientMotes(ctx: CanvasRenderingContext2D, sid: string, vw: number, vh: number, t: number, night: number) {
+  ctx.save()
+  for (let i = 0; i < 16; i++) {
+    const speed = 0.012 + (i % 4) * 0.004
+    const u = ((i * 0.173 + t * speed * (i % 2 === 0 ? 1 : -0.7)) % 1 + 1) % 1
+    const v = 0.12 + ((i * 0.231 + Math.sin(t * 0.5 + i) * 0.04) % 0.72 + 0.72) % 0.72
+    const px = u * vw, py = v * vh
+    const tw = 0.45 + 0.55 * Math.sin(t * (1.3 + (i % 3) * 0.4) + i * 2.1)
+    const r = (i % 3 === 0 ? 2.4 : 1.5)
+    if (night > 0.3) {
+      ctx.fillStyle = sid === 'sea'
+        ? `rgba(180,235,255,${0.32 * tw * night})`
+        : `rgba(255,222,148,${0.36 * tw * night})`
+    } else if (sid === 'onsen') {
+      ctx.fillStyle = `rgba(255,255,255,${0.48 * tw})`
+    } else if (sid === 'creek') {
+      ctx.fillStyle = `rgba(250,236,196,${0.34 * tw})`
+    } else {
+      ctx.fillStyle = `rgba(255,244,218,${0.30 * tw})`
+    }
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill()
+  }
+  ctx.restore()
+}
+
+const SCENE_SEAL: Record<string, string> = { creek: '溪岸', cloud: '云台', lantern: '夜市', onsen: '汤泉', sea: '星海' }
+function drawScrollFinish(ctx: CanvasRenderingContext2D, sid: string, vw: number, vh: number, night: number) {
+  ctx.save()
+  // 宣纸卷轴四周微柔暗角（增加景深与纸面质感）
+  const vg = ctx.createRadialGradient(vw * 0.5, vh * 0.48, Math.min(vw, vh) * 0.34, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.74)
+  vg.addColorStop(0, 'rgba(60,42,24,0)')
+  vg.addColorStop(1, `rgba(48,34,20,${night > 0.4 ? 0.22 : 0.10})`)
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, vw, vh)
+  // 右下角极克制的朱砂画卷落款小印（避开底部工具栏）
+  const label = SCENE_SEAL[sid] || '凡几'
+  const sx = vw - 34, sy = vh - 118
+  ctx.globalAlpha = night > 0.4 ? 0.42 : 0.52
+  ctx.strokeStyle = '#B5493A'; ctx.lineWidth = 1.4
+  ctx.strokeRect(sx - 13, sy - 22, 26, 44)
+  ctx.fillStyle = '#B5493A'; ctx.font = '600 12px "Songti SC","SimSun",serif'
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.fillText(label[0], sx, sy - 9)
+  ctx.fillText(label[1] || '', sx, sy + 9)
+  ctx.restore()
 }
 
 const wetStains: { u: number; v: number; maxR: number; born: number; life: number }[] = []
