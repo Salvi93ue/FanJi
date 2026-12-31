@@ -11,6 +11,7 @@ import { receipt, reply, redeemCoupon } from '../sync'
 import { PostcardModal } from './Postcard'
 import { ScratchFoil } from './ScratchFoil'
 import { notePostcard } from '../postcard'
+import { openOrigamiCraftPrint } from '../printBook'
 import { go, toast } from '../App'
 
 /** 拆开一只折物：展开动画 → 八音盒随信轻响 → 信纸逐字浮现 → 回折/入庭 */
@@ -170,8 +171,9 @@ export function Letter({ note, pact, onClose, onRelease, review }: { note: NoteR
                 )}
               </div>
             )}
-            <div className="row" style={{ marginTop: '1rem', justifyContent: 'flex-end', gap: '.45rem' }}>
-              <button className="btn ghost sm" style={{ marginRight: 'auto' }} onClick={() => setCard(true)} title="把这张纸笺做成一张可以保存的明信片">📮 明信片</button>
+            <div className="row" style={{ marginTop: '1rem', justifyContent: 'flex-end', gap: '.45rem', flexWrap: 'wrap' }}>
+              <button className="btn ghost sm" onClick={() => setCard(true)} title="把这张纸笺做成一张可以保存的明信片">📮 明信片</button>
+              <button className="btn ghost sm" style={{ marginRight: 'auto' }} onClick={() => { if (!openOrigamiCraftPrint(note, pact.peer)) toast('浏览器拦截了打印窗口，请允许弹窗') }} title="经典模具导出 300 DPI 可打印实体折纸展开图，其余造型导出手工书签">✂ 打印折纸图</button>
               {note.from === 'peer' && pact.kind !== 'self' && (
                 <button className="btn dai sm" onClick={echoFold} title="回折一只给 TA，两只折物在纸庭会循着红线重逢">⇄ 回折一封</button>
               )}

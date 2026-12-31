@@ -359,6 +359,28 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, cam: Cam, vw:
       ctx.fillStyle = i % 5 === 0 ? `rgba(255,232,186,${alpha})` : `rgba(252,248,232,${alpha})`
       star4(ctx, ((px % vw) + vw) % vw, py, sz * (sid === 'sea' ? 2.5 : 2.1) * z + 0.9)
     }
+    // 专属星座连线（依纸庭种子生成 7 颗主星连线，星海与深夜场景清晰浮现）
+    const cAlpha = night * (sid === 'sea' ? 0.42 : 0.22)
+    if (cAlpha > 0.08) {
+      const baseX = vw * (0.28 + ((w.seed * 37) % 38) / 100)
+      const baseY = vh * 0.17
+      const pts: [number, number][] = []
+      for (let k = 0; k < 7; k++) {
+        const ang = k * 0.95 + (w.seed % 11) * 0.3
+        pts.push([baseX + k * 28 - 84 + Math.cos(ang) * 14, baseY + Math.sin(ang * 1.4) * 24])
+      }
+      ctx.save()
+      ctx.strokeStyle = `rgba(255,242,204,${cAlpha})`
+      ctx.lineWidth = 0.95
+      ctx.beginPath()
+      pts.forEach(([x, y], idx) => idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))
+      ctx.stroke()
+      for (const [x, y] of pts) {
+        ctx.fillStyle = `rgba(255,246,214,${Math.min(0.95, cAlpha * 2.1)})`
+        star4(ctx, x, y, 2.8)
+      }
+      ctx.restore()
+    }
   }
 
   // 3. 天体（纸折日/月 + 温润光晕）

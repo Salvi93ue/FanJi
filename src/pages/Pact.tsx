@@ -23,6 +23,7 @@ import { go, toast, useStore } from '../App'
 import { PactStrip } from '../ui/PactStrip'
 import { PostcardModal } from '../ui/Postcard'
 import { memoryScrollPostcard } from '../postcard'
+import { openYearEndBookPrint } from '../printBook'
 import { evaluateStamps } from '../stamps'
 import { todayPrompt, todayFortune, FORTUNES, MOOD_LINES, festivalToday, ymd, NUDGES } from '../prompts'
 import { drainQueue, nudgeCounts } from '../store'
@@ -733,8 +734,25 @@ function Cabinet({ p }: { p: PactRec }) {
     if (b?.slow && todayOpened(b.id) >= b.slow) { toast(`${p.peer} 希望你每天只拆 ${b.slow} 只，明天再来吧`); return }
     setOpen(n)
   }
+  const todayD = new Date(now)
+  const onThisDay = db.notes.filter(n => {
+    if (n.pact !== p.id || n.status === 'draft') return false
+    const d = new Date(n.created)
+    return d.getMonth() === todayD.getMonth() && d.getDate() === todayD.getDate() && d.getFullYear() < todayD.getFullYear()
+  })
   return (
     <div className="col">
+      {onThisDay.length > 0 && (
+        <div className="paper crease fadeup" style={{ padding: '.7rem .95rem', borderColor: 'rgba(181,73,58,0.4)' }}>
+          <div className="row" style={{ justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap' }}>
+            <div>
+              <b>🕰 去年今日 · 往年今天你们写过 {onThisDay.length} 封纸笺</b>
+              <div className="faint" style={{ fontSize: '.84rem' }}>「{onThisDay[0].phrase}」：{onThisDay[0].text.slice(0, 36)}</div>
+            </div>
+            <button type="button" className="btn ghost sm" onClick={() => setOpen(onThisDay[0])}>重温那封信 →</button>
+          </div>
+        </div>
+      )}
       <div className="row"><div className="count-big">这一柜，凡几：<b>{notes.length}</b></div>
         {p.kind === 'duo' && <button className="btn sm ghost" style={{ marginLeft: 'auto' }} onClick={() => { sendStar(p); sfx.pop(); toast(`给 ${p.peer} 叠了一颗星星`) }}>☆ 叠一颗星星给 TA</button>}
       </div>
@@ -1138,6 +1156,7 @@ function Book({ p }: { p: PactRec }) {
         <input className="input grow" value={q} onChange={e => setQ(e.target.value)} placeholder="搜文字、折物，或日期：10月30 / 2026-10-30" maxLength={40} />
         <button type="button" className={'dj-btn' + (favOnly ? ' on' : '')} onClick={() => setFavOnly(v => !v)} aria-label="只看收藏">收藏</button>
         <button type="button" className="dj-btn" onClick={() => setScrollCard(true)} title="把当前纸约的往来纸笺与合折信物导出为宣纸回忆长图">回忆长图</button>
+        <button type="button" className="dj-btn" onClick={() => { if (!openYearEndBookPrint(p, all)) toast('浏览器拦截了打印窗口，请允许弹窗后重试') }} title="导出美观版 A4 纪念册（含双城经纬度扉页，可另存为高清 PDF）">年末成册 PDF</button>
       </div>
       <div className="subtabs">{[['recv', `已拆开的信 ${recv.length}`], ['sent', `送出的 ${sent.length}`], ['diary', '纸庭日记'], ['codex', '反应图鉴'], ['stamps', '邮印簿'], ['stats', '凡几']].map(([k, n]) => <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>)}</div>
       {sub === 'diary' && (w.diary.length === 0 ? <div className="paper empty">纸庭里还没发生过什么。</div> : (
