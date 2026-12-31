@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { db, inCabinet, getAuthToken } from '../store'
 import { compose } from '../engine/compose'
 import { drawFold } from '../engine/render'
-import { LEX } from '../engine/lexicon'
+import { LEX, WORDS } from '../engine/lexicon'
 import { RULES, ELEMENT_RULES } from '../engine/rules'
 import { BODIES } from '../engine/shapes'
 import { FoldCanvas } from '../ui/FoldCanvas'
@@ -137,7 +137,7 @@ export function Home({ showPacts = false }: { showPacts?: boolean }) {
         <section className="section">
           <h2>纸庭里的多米诺（试玩区）</h2>
           <p className="muted" style={{ maxWidth: 680 }}>乌云会下雨，雨淋湿了小狗，小狗挤到伞下面；雨停了出太阳，挂起彩虹；种子喝饱了水开出花，蜜蜂采完蜜酿出蜂蜜，香味把熊引了过来，熊吃饱就睡，呼噜声吵醒了鸡蛋旁边的闹钟……
-            每一件事都会引出下一件，用红线连起来。词典里有 {Object.keys(LEX).length} 种物象、{BODIES.length} 种折法、{RULES.length + Object.keys(ELEMENT_RULES).length} 条反应规则，任意一个词都能折，两两相遇有上万种组合。</p>
+            每一件事都会引出下一件，用红线连起来。词典收录了 {WORDS.length} 个日常与诗意词汇（{Object.keys(LEX).length} 类物象）、{BODIES.length} 种折法、{RULES.length + Object.keys(ELEMENT_RULES).length} 条反应规则，任意一个词都能折，两两相遇有数万种组合。</p>
           <DemoGarden />
         </section>
         <footer className="section faint" style={{ textAlign: 'center' }}>凡几 · 一个关于纸条、折纸和想念的小世界</footer>

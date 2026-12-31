@@ -535,6 +535,174 @@ export const RULES: Rule[] = [
       w.ev('fun.bestie_tietie', [a, b], `好朋友${nm(a)}和${nm(b)}贴在一块儿，成了今日份电子布洛芬`, { emoji: '💞' })
     } },
 
+  // ===== 新词库专属温柔互动规则（25 条）=====
+  { id: 'new.capy_zen', name: '佛系顶果', hint: '卡皮巴拉 ＋ 水果', cd: 130,
+    a: T('capybara'), b: T('fruit', 'fruit2', 'apple'),
+    run: (a, b, w) => {
+      a.s.mood = 1; a.s.scared = 0; a.bubble = { text: '情绪稳如老豚', t: 2.6 }
+      w.emit('heart', a.x, a.y - a.r, 0, -28, 3, a)
+      w.ev('new.capy_zen', [a, b], `${nm(a)}淡定地把${nm(b)}顶在脑袋上，情绪稳定得像尊佛`, { from: a, emoji: '🍊' })
+    } },
+  { id: 'new.capy_calm', name: '水豚镇定场', hint: '卡皮巴拉 ＋ 紧张/难过的小动物', cd: 140,
+    a: T('capybara'), b: (e) => ANIMAL(e) && (e.s.mood < 0 || e.s.scared > 0),
+    run: (a, b, w) => {
+      b.s.mood = Math.min(1, b.s.mood + 0.7); b.s.scared = 0; b.sadCloud = false
+      b.bubble = { text: '被豚豚治愈了', t: 2.4 }
+      w.ev('new.capy_calm', [a, b], `${nm(b)}挨着${nm(a)}发了会儿呆，心里的褶皱慢慢抚平了`, { from: a, emoji: '🌿' })
+    } },
+  { id: 'new.otter_hold', name: '牵手防飘走', hint: '海獭 ＋ 动物/朋友', cd: 150,
+    a: T('otter'), b: (e) => ANIMAL(e) && e.id !== 0,
+    run: (a, b, w) => {
+      a.friends[b.id] = (a.friends[b.id] || 0) + 2; a.s.mood = 1; b.s.mood = 1
+      a.bubble = { text: '拉住手别飘散', t: 2.4 }
+      w.emit('heart', (a.x + b.x) / 2, a.y - a.r, 0, -26, 3, a)
+      w.ev('new.otter_hold', [a, b], `${nm(a)}轻轻牵住了${nm(b)}的小手，生怕睡着后各自飘走`, { from: a, emoji: '🦦' })
+    } },
+  { id: 'new.redpanda_handsup', name: '举手装凶', hint: '小熊猫 ＋ 谁', cd: 150,
+    a: T('redpanda'), b: ANIMAL,
+    run: (a, b, w) => {
+      a.vy = -120; b.s.mood = 1; a.bubble = { text: '我很凶的！（并不）', t: 2.4 }
+      w.ev('new.redpanda_handsup', [a, b], `${nm(a)}高高举起两只前爪吓唬${nm(b)}，结果把对方萌笑了`, { from: a, emoji: '🐾' })
+    } },
+  { id: 'new.sakura_tea', name: '樱花落盏', hint: '樱花 ＋ 抹茶/茶/咖啡', cd: 140,
+    a: T('sakura'), b: T('matcha', 'tea', 'coffee', 'drink'),
+    run: (a, b, w) => {
+      w.emit('petal', b.x, b.y - b.r, 0, -24, 3.5, a)
+      w.emit('scent', b.x, b.y - b.r, 0, -32, 3, b)
+      w.ev('new.sakura_tea', [a, b], `一片${nm(a)}轻轻飘进了${nm(b)}里，整杯都染上了春天的香气`, { from: a, emoji: '🌸' })
+    } },
+  { id: 'new.osmanthus_boat', name: '桂落轻舟', hint: '桂花 ＋ 小船', cd: 140,
+    a: T('osmanthus'), b: T('boat'),
+    run: (a, b, w) => {
+      w.emit('petal', b.x, b.y - b.r, 0, -20, 3, a)
+      w.emit('scent', b.x, b.y - b.r, 0, -30, 3.5, a)
+      w.ev('new.osmanthus_boat', [a, b], `${nm(a)}簌簌落满${nm(b)}的船篷，载了一船甜香`, { from: a, emoji: '🌼' })
+    } },
+  { id: 'new.ginkgo_walk', name: '踏秋银杏', hint: '银杏/红叶 ＋ 动物', cd: 140,
+    a: T('ginkgo'), b: ANIMAL,
+    run: (a, b, w) => {
+      b.s.mood = Math.min(1, b.s.mood + 0.5); w.emit('petal', b.x, b.y - b.r, 0, -24, 3, a)
+      w.ev('new.ginkgo_walk', [a, b], `${nm(b)}踩过金黄的${nm(a)}，发出沙沙的秋日脆响`, { from: a, emoji: '🍂' })
+    } },
+  { id: 'new.vinyl_rain', name: '黑胶听雨', hint: '黑胶/乐器 ＋ 雨/云', cd: 150,
+    a: T('vinyl', 'music'), b: T('rain', 'cloud', 'sunset'),
+    run: (a, b, w) => {
+      w.emit('sound', a.x, a.y - a.r, 0, -36, 3.5, a)
+      w.ev('new.vinyl_rain', [a, b], `${nm(a)}缓缓转出温暖的沙沙声，和${nm(b)}合奏成一曲深夜白噪`, { from: a, emoji: '🎵' })
+    } },
+  { id: 'new.vinyl_dance', name: '随乐起舞', hint: '黑胶/乐器 ＋ 动物', cd: 130,
+    a: T('vinyl'), b: ANIMAL,
+    run: (a, b, w) => {
+      b.vy = -130; b.s.mood = 1; b.bubble = { text: '♪ 摇摆～', t: 2.2 }
+      w.emit('sound', a.x, a.y - a.r, 0, -34, 3, a)
+      w.ev('new.vinyl_dance', [a, b], `${nm(a)}唱起轻快老歌，${nm(b)}忍不住跟着节拍蹦跶起来`, { from: a, emoji: '🎶' })
+    } },
+  { id: 'new.hourglass_slow', name: '慢下时光', hint: '沙漏/许愿瓶 ＋ 谁', cd: 160,
+    a: T('hourglass'), b: ANIMAL,
+    run: (a, b, w) => {
+      b.s.mood = Math.min(1, b.s.mood + 0.45); b.s.scared = 0
+      w.emit('magic', a.x, a.y - a.r, 0, -30, 3, a)
+      w.ev('new.hourglass_slow', [a, b], `${nm(b)}盯着${nm(a)}发了会儿呆，时间好像温柔地慢了半拍`, { from: a, emoji: '⏳' })
+    } },
+  { id: 'new.tent_fire', name: '露营围炉', hint: '帐篷/露营 ＋ 火焰/灯笼/蜡烛', cd: 140,
+    a: T('tent'), b: T('flame', 'lantern', 'candle', 'sparkler'),
+    run: (a, b, w) => {
+      b.s.lit = true; w.emit('heat', a.x, a.y - a.r, 0, -30, 3, b)
+      w.emit('spark', b.x, b.y - b.r, 0, -40, 3, b)
+      w.ev('new.tent_fire', [a, b], `${nm(a)}旁燃起了${nm(b)}，纸庭瞬间有了山野露营的暖意`, { from: b, emoji: '⛺' })
+    } },
+  { id: 'new.tent_rest', name: '钻进帐篷', hint: '帐篷/凉亭 ＋ 累了或淋湿的小动物', cd: 130,
+    a: T('tent', 'pavilion'), b: (e) => ANIMAL(e) && (e.s.wet > 0.2 || e.s.mood < 0.2),
+    run: (a, b, w) => {
+      b.s.wet = Math.max(0, b.s.wet - 0.5); b.s.mood = Math.min(1, b.s.mood + 0.5); b.bubble = { text: '好安心', t: 2.2 }
+      w.ev('new.tent_rest', [a, b], `${nm(b)}钻进${nm(a)}里歇脚避雨，一下子暖和过来`, { from: a, emoji: '🏕️' })
+    } },
+  { id: 'new.sparkler_night', name: '夏夜仙女棒', hint: '仙女棒 ＋ 动物/星星', cd: 130,
+    a: T('sparkler'), b: (e) => ANIMAL(e) || has(e, 'star'),
+    run: (a, b, w) => {
+      a.s.glow = 1; b.s.mood = 1
+      for (let i = 0; i < 5; i++) w.emit('spark', a.x + (w.rnd() - 0.5) * 24, a.y - a.r, (w.rnd() - 0.5) * 30, -50, 3, a)
+      w.ev('new.sparkler_night', [a, b], `${nm(a)}噗嗤绽开金色星火，把${nm(b)}的眼睛照得亮晶晶`, { from: a, emoji: '✨' })
+    } },
+  { id: 'new.dessert_share', name: '下午茶甜点', hint: '甜品/草莓 ＋ 动物', cd: 120,
+    a: T('dessert', 'fruit2'), b: ANIMAL,
+    run: (a, b, w) => {
+      b.s.mood = 1; b.s.full = 1; b.bubble = { text: '甜到心里了！', t: 2.2 }
+      w.emit('heart', b.x, b.y - b.r, 0, -28, 3, b)
+      w.ev('new.dessert_share', [a, b], `${nm(b)}尝了一口${nm(a)}，幸福得原地转了半圈`, { from: a, emoji: '🍰' })
+    } },
+  { id: 'new.snack_warm', name: '街头热气', hint: '热食小吃 ＋ 冬天或怕冷的小动物', cd: 130,
+    a: T('snack'), b: ANIMAL,
+    run: (a, b, w) => {
+      b.s.frozen = 0; b.s.mood = Math.min(1, b.s.mood + 0.6); b.bubble = { text: '热乎乎的真好', t: 2.2 }
+      w.emit('steam', a.x, a.y - a.r, 0, -40, 3, a)
+      w.ev('new.snack_warm', [a, b], `${nm(b)}捧着冒热气的${nm(a)}，寒气一下子全散了`, { from: a, emoji: '🍠' })
+    } },
+  { id: 'new.matcha_cozy', name: '茶香慢饮', hint: '抹茶/热饮 ＋ 书/手账/动物', cd: 140,
+    a: T('matcha'), b: (e) => has(e, 'book') || has(e, 'poststamp') || ANIMAL(e),
+    run: (a, b, w) => {
+      b.s.mood = Math.min(1, b.s.mood + 0.45); w.emit('steam', a.x, a.y - a.r, 0, -34, 3, a)
+      w.ev('new.matcha_cozy', [a, b], `${nm(a)}氤氲着暖雾，陪着${nm(b)}度过一段不慌不忙的午后`, { from: a, emoji: '🍵' })
+    } },
+  { id: 'new.poststamp_send', name: '贴票寄意', hint: '邮票/火漆/手账 ＋ 信封/纸鹤', cd: 150,
+    a: T('poststamp'), b: T('envelope', 'crane', 'plane'),
+    run: (a, b, w) => {
+      w.emit('heart', b.x, b.y - b.r, 0, -32, 3, a)
+      w.ev('new.poststamp_send', [a, b], `${nm(a)}端正落在了${nm(b)}角上，添了一份郑重的书信仪式感`, { from: a, emoji: '📮' })
+    } },
+  { id: 'new.unicorn_bless', name: '瑞兽赐福', hint: '独角兽/麒麟 ＋ 任何生灵', cd: 160,
+    a: T('unicorn'), b: ANIMAL,
+    run: (a, b, w) => {
+      b.s.tint = 1; b.s.mood = 1; b.s.glow = 0.8
+      w.emit('magic', b.x, b.y - b.r, 0, -40, 3.5, a)
+      w.ev('new.unicorn_bless', [a, b], `${nm(a)}轻点额角，给${nm(b)}披上了一层彩虹星辉`, { from: a, emoji: '🦄' })
+    } },
+  { id: 'new.totoro_umbrella', name: '精灵撑伞', hint: '森林精灵/龙猫伞 ＋ 雨天或小动物', cd: 150,
+    a: T('totoro'), b: ANIMAL,
+    run: (a, b, w) => {
+      b.s.wet = 0; b.s.scared = 0; b.s.mood = 1; b.bubble = { text: '一起等公交吧', t: 2.4 }
+      w.ev('new.totoro_umbrella', [a, b], `${nm(a)}替${nm(b)}遮住了头顶的风雨，像电影里的温柔一幕`, { from: a, emoji: '☂️' })
+    } },
+  { id: 'new.sunset_glow', name: '晚霞染纸', hint: '晚霞/朝霞 ＋ 纸庭折物', cd: 160,
+    a: T('sunset'), b: (e) => !e.scenery && !has(e, 'sunset'),
+    run: (a, b, w) => {
+      b.s.glow = Math.max(b.s.glow, 0.55); b.s.mood = Math.min(1, b.s.mood + 0.35)
+      w.emit('light', b.x, b.y - b.r, 0, -24, 3, a)
+      w.ev('new.sunset_glow', [a, b], `${nm(a)}洒下橘粉色余晖，把${nm(b)}的纸边镶了一层金`, { from: a, emoji: '🌅' })
+    } },
+  { id: 'new.milkyway_wish', name: '星河许愿', hint: '银河/流星 ＋ 动物/纸鹤', cd: 150,
+    a: T('milkyway'), b: (e) => ANIMAL(e) || has(e, 'crane'),
+    run: (a, b, w) => {
+      b.s.mood = 1; b.s.glow = 0.7; b.bubble = { text: '许个愿！', t: 2.2 }
+      w.emit('magic', a.x, a.y - a.r, 0, -35, 3.5, a)
+      w.ev('new.milkyway_wish', [a, b], `${nm(b)}抬头望见璀璨的${nm(a)}，悄悄许下一个关于重逢的愿望`, { from: a, emoji: '🌌' })
+    } },
+  { id: 'new.wishword_bloom', name: '良言生花', hint: '温柔祝福词 ＋ 动物/花', cd: 130,
+    a: T('wishword'), b: (e) => ANIMAL(e) || has(e, 'flower'),
+    run: (a, b, w) => {
+      b.s.mood = 1; b.sadCloud = false
+      for (let i = 0; i < 4; i++) w.emit('heart', b.x + (w.rnd() - 0.5) * 20, b.y - b.r, 0, -32, 3, a)
+      w.ev('new.wishword_bloom', [a, b], `一句「${nm(a)}」落在${nm(b)}心上，开出了一簇暖融融的小花`, { from: a, emoji: '💌' })
+    } },
+  { id: 'new.swan_pair', name: '比翼浮水', hint: '天鹅/火烈鸟 ＋ 荷花/水生', cd: 150,
+    a: T('swan', 'flamingo'), b: T('lotus', 'fish', 'goldfish', 'boat'),
+    run: (a, b, w) => {
+      a.s.mood = 1; w.emit('heart', a.x, a.y - a.r, 0, -26, 3, a)
+      w.ev('new.swan_pair', [a, b], `${nm(a)}优雅地掠过${nm(b)}，在水面划开一圈温柔涟漪`, { from: a, emoji: '🦢' })
+    } },
+  { id: 'new.hedgehog_ball', name: '害羞团球', hint: '刺猬/仓鼠 ＋ 动物', cd: 140,
+    a: T('hedgehog', 'hamster'), b: ANIMAL,
+    run: (a, b, w) => {
+      a.bubble = { text: '先团成一团再说', t: 2.2 }; b.s.mood = Math.min(1, b.s.mood + 0.4)
+      w.ev('new.hedgehog_ball', [a, b], `${nm(a)}不好意思地团成一个小毛球，${nm(b)}轻轻拍了拍它`, { from: a, emoji: '🦔' })
+    } },
+  { id: 'new.scarf_wrap', name: '添衣保暖', hint: '毛衣/大衣/手套 ＋ 动物', cd: 140,
+    a: T('scarf2'), b: ANIMAL,
+    run: (a, b, w) => {
+      b.s.frozen = 0; b.s.mood = Math.min(1, b.s.mood + 0.5); b.bubble = { text: '暖和多了！', t: 2.2 }
+      w.ev('new.scarf_wrap', [a, b], `${nm(b)}裹上了软绵绵的${nm(a)}，风再大也不怕冷了`, { from: a, emoji: '🧣' })
+    } },
+
   { id: 'soc.curious', name: '打量', hint: '动物 ＋ 任何东西', cd: 200, a: ANIMAL, b: (e) => !isAnimal(e) && !e.scenery && !has(e, 'cloud'),
     run: (a, b, w) => { a.bubble = { text: '？', t: 1.5 }; w.ev('greet', [a, b], `${nm(a)}围着${nm(b)}嗅了嗅`, {}) } },
   { id: 'soc.greet', name: '打招呼', hint: '谁 ＋ 谁', cd: 300, a: ANIMAL, b: ANIMAL,
