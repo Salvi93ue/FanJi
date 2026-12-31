@@ -11,7 +11,7 @@ import {
   type AuthUser,
 } from './sync'
 import { normalizeSceneId } from './engine/scenes'
-import { getAiConfig, setAiConfig, fetchAiStatus, testAiConnection, type AiConfig } from './ai'
+import { AI_PRESETS, getAiConfig, setAiConfig, fetchAiStatus, testAiConnection, type AiConfig } from './ai'
 import { Help, AUTHOR_EMAIL } from './ui/Help'
 import { AuthModal } from './ui/AuthModal'
 import { FeedbackModal } from './ui/FeedbackModal'
@@ -505,6 +505,7 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
   const [serverAi, setServerAi] = useState<{ serverConfigured: boolean; defaultModel: string }>({ serverConfigured: false, defaultModel: '' })
   const [aiNote, setAiNote] = useState<{ ok: boolean; text: string } | null>(null)
   const [aiTesting, setAiTesting] = useState(false)
+  const [showAiKey, setShowAiKey] = useState(false)
 
   useEffect(() => {
     void authMe().then(res => {
@@ -598,8 +599,12 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
     setAiTesting(true); setAiNote(null)
     const r = await testAiConnection(ai)
     setAiTesting(false)
-    if (r.ok) setAiNote({ ok: true, text: `灵思已接通（${r.model || ai.model} · ${r.latencyMs ?? 0}ms）。` })
-    else setAiNote({ ok: false, text: r.error || '未能连通，不影响本地纸性引擎照常使用。' })
+    if (r.ok) {
+      const ch = r.via === 'direct' ? '浏览器直连' : '服务端代理'
+      setAiNote({ ok: true, text: `灵思已接通（${r.model || ai.model} · ${r.latencyMs ?? 0}ms · ${ch}）。` })
+    } else {
+      setAiNote({ ok: false, text: r.error || '未能连通，不影响本地纸性引擎照常使用。' })
+    }
   }
 
   const doExport = () => {
@@ -752,40 +757,61 @@ function Settings({ onClose, onOpenAuth, onOpenFeedback, motion, onMotion }: { o
         )}
         {authNote && <div className={'settings-note ' + (authNote.ok ? 'ok' : 'bad')} role="status">{authNote.text}</div>}
 
-        <h4>灵思 AI 增强（可选）</h4>
-        <div className="hint">开启后可为「灵犀一折」、生僻词折物和纸庭长连锁日记增添灵感；未开启或断网时自动秒级回退本地纸性引擎。</div>
+        <h4>灵思 AI 增强（外部大模型网站 + 密钥接入）</h4>
+        <div className="hint">开启后支持「AI 参数化造新折纸」「灵犀一折推荐」与纸庭日记润色；未开启或断网时自动秒级回退本地纸性引擎。</div>
         <label className="row" style={{ cursor: 'pointer', marginBottom: '.5rem' }}>
           <input type="checkbox" checked={ai.enabled} onChange={e => updateAi({ enabled: e.target.checked })} />
           <span><b>启用灵思 AI</b></span>
-          <span className="tag" style={{ marginLeft: 'auto' }}>{serverAi.serverConfigured ? `服务端就绪 · ${serverAi.defaultModel || '默认模型'}` : '未配服务端密钥（可填自定义接口）'}</span>
+          <span className="tag" style={{ marginLeft: 'auto' }}>{serverAi.serverConfigured ? `服务端就绪 · ${serverAi.defaultModel || '默认模型'}` : '浏览器直连可用'}</span>
         </label>
         {ai.enabled && (
           <div className="cloud-box">
             <div className="seg" role="group" aria-label="灵思模式" style={{ marginBottom: '.6rem' }}>
-              <button type="button" aria-pressed={ai.mode === 'server'} onClick={() => updateAi({ mode: 'server' })}>服务端代理</button>
-              <button type="button" aria-pressed={ai.mode === 'custom'} onClick={() => updateAi({ mode: 'custom' })}>自定义 OpenAI 接口</button>
+              <button type="button" aria-pressed={ai.mode === 'custom'} onClick={() => updateAi({ mode: 'custom' })}>自有网站 + 密钥</button>
+              <button type="button" aria-pressed={ai.mode === 'server'} onClick={() => updateAi({ mode: 'server' })}>服务端默认通道</button>
             </div>
             {ai.mode === 'custom' && (
               <div className="cloud-form" style={{ marginBottom: '.55rem' }}>
-                <div className="field">
-                  <label htmlFor="ai-url">API Base URL</label>
-                  <input id="ai-url" className="input" value={ai.baseUrl} onChange={e => updateAi({ baseUrl: e.target.value })} placeholder="https://api.openai.com/v1" spellCheck={false} />
+                <div className="row" style={{ gap: '.35rem', flexWrap: 'wrap' }}>
+                  {AI_PRESETS.map(p => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={'btn sm ' + (ai.preset === p.id ? 'zhu' : 'ghost')}
+                      title={p.hint}
+                      onClick={() => updateAi({
+                        preset: p.id,
+                        ...(p.baseUrl ? { baseUrl: p.baseUrl } : {}),
+                        ...(p.model ? { model: p.model } : {}),
+                      })}
+                    >{p.label}</button>
+                  ))}
                 </div>
                 <div className="field">
-                  <label htmlFor="ai-key">API Key（仅存本机，经代理转发，不落库）</label>
-                  <input id="ai-key" className="input" type="password" value={ai.apiKey} onChange={e => updateAi({ apiKey: e.target.value })} placeholder="sk-..." />
+                  <label htmlFor="ai-url">API 网站地址（OpenAI 兼容，需 https://）</label>
+                  <input id="ai-url" className="input" value={ai.baseUrl} onChange={e => updateAi({ baseUrl: e.target.value, preset: 'custom' })} placeholder="https://api.deepseek.com/v1" spellCheck={false} />
+                </div>
+                <div className="field">
+                  <label htmlFor="ai-key">API 密钥（仅存本机浏览器，直连模式不经过本站服务器）</label>
+                  <div className="row" style={{ gap: '.4rem' }}>
+                    <input id="ai-key" className="input grow" type={showAiKey ? 'text' : 'password'} value={ai.apiKey} onChange={e => updateAi({ apiKey: e.target.value })} placeholder="sk-..." spellCheck={false} />
+                    <button type="button" className="btn ghost sm" onClick={() => setShowAiKey(v => !v)}>{showAiKey ? '隐藏' : '显示'}</button>
+                  </div>
                 </div>
                 <div className="field">
                   <label htmlFor="ai-model">模型名称</label>
-                  <input id="ai-model" className="input" value={ai.model} onChange={e => updateAi({ model: e.target.value })} placeholder="gpt-4o-mini" spellCheck={false} />
+                  <input id="ai-model" className="input" value={ai.model} onChange={e => updateAi({ model: e.target.value })} placeholder="deepseek-chat / gpt-4o-mini" spellCheck={false} />
+                </div>
+                <div className="hint" style={{ marginTop: 0 }}>
+                  默认优先由浏览器直连目标大模型网站（密钥不出设备，零服务端转发风险）；若遇到跨域限制且服务器开启代理，再走硬化防 SSRF 代理。
                 </div>
               </div>
             )}
-            <div className="row" style={{ gap: '1rem', marginBottom: '.55rem' }}>
-              <label className="row faint" style={{ cursor: 'pointer' }}><input type="checkbox" checked={ai.enhanceConcept} onChange={e => updateAi({ enhanceConcept: e.target.checked })} />生僻词智能造物</label>
+            <div className="row" style={{ gap: '1rem', marginBottom: '.55rem', flexWrap: 'wrap' }}>
+              <label className="row faint" style={{ cursor: 'pointer' }}><input type="checkbox" checked={ai.enhanceConcept} onChange={e => updateAi({ enhanceConcept: e.target.checked })} />生僻词智能造纸</label>
               <label className="row faint" style={{ cursor: 'pointer' }}><input type="checkbox" checked={ai.enhanceDiary} onChange={e => updateAi({ enhanceDiary: e.target.checked })} />纸庭日记润色</label>
             </div>
-            <button type="button" className="btn sm" disabled={aiTesting} onClick={() => void doTestAi()}>{aiTesting ? '正在测速…' : '✦ 测一下灵思连接'}</button>
+            <button type="button" className="btn sm" disabled={aiTesting} onClick={() => void doTestAi()}>{aiTesting ? '正在测速…' : '✦ 试折一词 · 测试连通'}</button>
           </div>
         )}
         {aiNote && <div className={'settings-note ' + (aiNote.ok ? 'ok' : 'bad')} role="status">{aiNote.text}</div>}

@@ -3,11 +3,20 @@
 export type Move =
   | 'walk' | 'hop' | 'fly' | 'swim' | 'amphi' | 'float' | 'static' | 'crawl' | 'drift'
 
+export interface CustomPoly {
+  role: 'm' | 'a' | 'd' | 'l' | 'w' | 'k' | 'o' | 'y' | 'r' | 'g' | 'b' | 'sky' | 'pink' | 'gray' | 'glow'
+  pts: number[]
+  part?: 'wing' | 'tail' | 'leg' | 'leg2' | 'head' | 'spin' | 'flame' | 'eye' | 'canopy'
+  flat?: boolean
+}
+
 export interface Look {
   ear?: string; tail?: string; snout?: string; pattern?: string; neck?: string
   h: number; s: number; l: number
   ah?: number; as?: number; al?: number // accent
   rainbow?: boolean; ghost?: boolean; gold?: boolean
+  customId?: string
+  customPolys?: CustomPoly[]
 }
 
 /** 元素：在世界里以粒子或光环形式传播 */

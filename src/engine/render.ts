@@ -13,9 +13,10 @@ const LX = -0.55, LY = -0.83
 const cache = new Map<string, Shape>()
 
 export function buildShape(body: string, look: Look, stage = 0, open = false): Shape {
-  const key = `${body}|${look.ear}|${look.tail}|${look.snout}|${look.pattern}|${look.neck}|${Math.round(stage * 2)}|${open}`
+  const customTag = look.customPolys && look.customPolys.length >= 2 ? (look.customId || `cp_${look.customPolys.length}_${look.customPolys[0].pts[0]}`) : ''
+  const key = `${body}|${look.ear}|${look.tail}|${look.snout}|${look.pattern}|${look.neck}|${Math.round(stage * 2)}|${open}|${customTag}`
   const hit = cache.get(key); if (hit) return hit
-  const polys = shapeOf(body, look, stage, open)
+  const polys: Poly[] = look.customPolys && look.customPolys.length >= 2 ? look.customPolys : shapeOf(body, look, stage, open)
   const tris: Tri[] = []
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
   let k = 0

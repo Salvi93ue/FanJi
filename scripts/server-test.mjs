@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { createFanjiServer } from '../server/server.mjs'
 import { openFanjiDb } from '../server/db.mjs'
 import { buildFeedbackMime } from '../server/mailer.mjs'
+import { sanitizeCustomPolys } from '../server/ai.mjs'
 
 const proofOf = (key) => crypto.createHash('sha256').update('fanji-pact-auth:' + key).digest('hex')
 
@@ -25,6 +26,19 @@ test('Workbench SQLite 快照能从只读连接备份 WAL 中已提交的数据'
     const backup = new DatabaseSync(snap, { readOnly: true })
     try { assert.equal(backup.prepare('SELECT COUNT(*) AS total FROM sample').get().total, 1) } finally { backup.close() }
   } finally { writer.close(); fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('AI 参数化折纸几何消毒器：归一化脚底 y=0、过滤零面积与非法字段', () => {
+  const res = sanitizeCustomPolys([
+    { role: 'm', pts: [-20, -40, 20, -40, 20, 10, -20, 10], part: 'head' },
+    { role: 'INVALID_ROLE', pts: [-5, -55, 5, -55, 0, -40], flat: true },
+    { role: 'r', pts: [0, 0, 1, 0, 2, 0] }, // 退化零面积多边形必须被过滤
+  ])
+  assert.ok(Array.isArray(res) && res.length === 2)
+  assert.equal(res[1].role, 'm')
+  const maxY = Math.max(...res.flatMap(p => p.pts.filter((_, i) => i % 2 === 1)))
+  assert.equal(maxY, 0)
+  assert.equal(sanitizeCustomPolys([{ role: 'm', pts: [0, 0, 1, 0] }]), null)
 })
 
 async function listen(srv) {

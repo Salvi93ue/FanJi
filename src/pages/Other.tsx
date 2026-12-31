@@ -134,6 +134,9 @@ export function Receive({ secret, refStr }: { secret: string; refStr: string }) 
   )
 }
 
+import { aiCraftOrigami, getAiConfig, loadAiGallery, removeAiGalleryItem, type AiGalleryItem } from '../ai'
+import { compose as createConcept } from '../engine/compose'
+
 const IDEAS = ['乌云', '小狗', '雨伞', '奶茶', '锦鲤', '咖啡', '火锅', '熊猫', '纸箱', '孔明灯', '冰糖葫芦', '种子', '蜜蜂', '小熊', '蜂蜜', '鸡蛋', '蜡烛', '蛋糕', '烟花', '风筝', '雪人', '冰淇淋', '会飞的鲸鱼', '月亮船', '生气的雷雨云', '难过的小猫', '彩虹糖', '火凤凰', '闹钟', '吉他', '火箭', '独角兽']
 export function Play() {
   const w = useMemo(() => {
@@ -142,18 +145,87 @@ export function Play() {
     const w = World.fresh(77); w.gentle = false
     return w
   }, [])
+  const [craftWord, setCraftWord] = useState('')
+  const [crafting, setCrafting] = useState(false)
+  const [craftTip, setCraftTip] = useState('')
+  const [gallery, setGallery] = useState<AiGalleryItem[]>(() => loadAiGallery())
   const save = () => localStorage.setItem('fanji.play', JSON.stringify(w.serialize()))
   useEffect(() => { const t = setInterval(save, 5000); return () => { clearInterval(t); save() } }, [])
-  const add = (p: string) => { const e = w.spawn(createConcept(p), 200 + Math.random() * 2000, undefined, { fold: 0 }); e.note = { id: 'sb:' + e.id, author: '试', mine: true }; capSandbox(w); e.falling = e.c.move !== 'float' && e.c.move !== 'fly'; if (e.falling) e.y = 60 }
+  const spawnConcept = (c: ReturnType<typeof createConcept>) => {
+    const e = w.spawn(c, 200 + Math.random() * 2000, undefined, { fold: 0 })
+    e.note = { id: 'sb:' + e.id, author: c.look.customPolys ? '✦灵思' : '试', mine: true }
+    capSandbox(w)
+    e.falling = e.c.move !== 'float' && e.c.move !== 'fly'
+    if (e.falling) e.y = 60
+  }
+  const add = (p: string) => spawnConcept(createConcept(p))
+  const doCraft = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const word = craftWord.trim()
+    if (!word || crafting) return
+    if (!getAiConfig().enabled) {
+      setCraftTip('请先点右上角「⚙ 设置 → 灵思 AI」填入 API 网站与密钥并启用。')
+      return
+    }
+    setCrafting(true); setCraftTip('正在让大模型设计专属多边形折面…')
+    const r = await aiCraftOrigami(word)
+    setCrafting(false)
+    if (r.fromAi) {
+      spawnConcept(r.concept)
+      setGallery(loadAiGallery())
+      setCraftWord('')
+      setCraftTip(`✦ 已折出专属新造型「${r.concept.name}」${r.reason ? `：${r.reason}` : ''}（已收录下方 AI 造物图鉴）`)
+      toast(`✦ 灵思造出新折纸：${r.concept.name}`)
+    } else {
+      spawnConcept(r.concept)
+      setCraftTip(r.error || '未能生成自定义折面，已用本地纸性引擎折出。')
+    }
+  }
   return (
     <div className="page" style={{ maxWidth: 1400, paddingTop: 0 }}>
-      <div className="row" style={{ marginBottom: '.5rem' }}>
+      <div className="row" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.4rem' }}>
         <div className="title">试纸台</div><span className="faint">写任何一个词都能折出来（词典没有的字按部首推断）。拖着一只放到另一只身上，就能撮合它们。</span>
         <button className="btn sm ghost" style={{ marginLeft: 'auto' }} onClick={() => { if (confirm('清空试纸台？')) { localStorage.removeItem('fanji.play'); location.reload() } }}>清场</button>
       </div>
-      <div className="row" style={{ marginBottom: '.5rem', gap: '.3rem' }}>{IDEAS.map(i => <button key={i} className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => add(i)}>＋{i}</button>)}</div>
+      <form className="row" onSubmit={doCraft} style={{ marginBottom: '.5rem', gap: '.45rem', flexWrap: 'wrap' }}>
+        <input
+          className="input"
+          style={{ flex: '1 1 240px', maxWidth: 360 }}
+          value={craftWord}
+          maxLength={18}
+          disabled={crafting}
+          onChange={e => setCraftWord(e.target.value)}
+          placeholder="✦ AI 造纸工坊：如「戴草帽的卡皮巴拉」「发光赛博纸灯」"
+        />
+        <button type="submit" className="btn zhu sm" disabled={crafting || !craftWord.trim()}>
+          {crafting ? '正在构思折面…' : '✦ 灵思造新折'}
+        </button>
+        {craftTip && <span className="faint" style={{ fontSize: '.84rem' }}>{craftTip}</span>}
+      </form>
+      <div className="row" style={{ marginBottom: '.5rem', gap: '.3rem', flexWrap: 'wrap' }}>{IDEAS.map(i => <button key={i} className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => add(i)}>＋{i}</button>)}</div>
       <GardenView world={w} mode="sandbox" full onSave={save} />
+      {gallery.length > 0 && (
+        <section className="paper crease" style={{ marginTop: '.9rem', padding: '.8rem 1rem' }}>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: '.45rem' }}>
+            <b>✦ 我的 AI 造物图鉴（{gallery.length}）</b>
+            <span className="faint" style={{ fontSize: '.8rem' }}>点击任意折物可再次投入试纸台</span>
+          </div>
+          <div className="row" style={{ gap: '.6rem', flexWrap: 'wrap' }}>
+            {gallery.map(item => (
+              <div key={item.word} className="paper" style={{ padding: '.45rem .6rem', display: 'flex', alignItems: 'center', gap: '.45rem' }}>
+                <button type="button" className="link-btn" onClick={() => spawnConcept(item.concept)} title={item.reason || '放进试纸台'}>
+                  <FoldCanvas concept={item.concept} mode="loop" style={{ width: 54, height: 54 }} />
+                </button>
+                <div>
+                  <div style={{ fontSize: '.88rem', fontWeight: 600 }}>{item.concept.name}</div>
+                  {item.reason && <div className="faint" style={{ fontSize: '.74rem', maxWidth: 140 }}>{item.reason}</div>}
+                </div>
+                <button type="button" className="btn ghost sm" aria-label="删除" onClick={() => { removeAiGalleryItem(item.word); setGallery(loadAiGallery()) }}>×</button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }
-import { compose as createConcept } from '../engine/compose'

@@ -1,7 +1,12 @@
-// 凡几 v5 · 外部 AI 增强代理（OpenAI 兼容协议 + SSRF 防护 + 熔断器 + 白名单校验）
+// 凡几 v5 · 外部 AI 增强代理（OpenAI 兼容协议 + DNS 固定防 SSRF + 熔断器 + 白名单校验 + 参数化折纸）
 import crypto from 'node:crypto'
 import dns from 'node:dns/promises'
+import http from 'node:http'
+import https from 'node:https'
 import net from 'node:net'
+
+const VALID_ROLES = new Set(['m', 'a', 'd', 'l', 'w', 'k', 'o', 'y', 'r', 'g', 'b', 'sky', 'pink', 'gray', 'glow'])
+const VALID_PARTS = new Set(['wing', 'tail', 'leg', 'leg2', 'head', 'spin', 'flame', 'eye', 'canopy'])
 
 export const VALID_BODIES = new Set([
   'quad', 'bird', 'crane', 'fish', 'whale', 'octopus', 'jelly', 'crab', 'turtle', 'frog',
@@ -103,21 +108,104 @@ export async function validateAiBaseUrl(rawUrl, { allowLocal = false } = {}) {
   }
   if (net.isIP(host)) {
     if (isBlockedIp(host, allowLocal)) return { ok: false, error: '禁止访问该内网地址' }
-    return { ok: true, url: u.toString().replace(/\/+$/, '') }
+    return { ok: true, url: u.toString().replace(/\/+$/, ''), resolvedIp: host, family: net.isIP(host) }
   }
   if (host === 'localhost') {
     if (!allowLocal) return { ok: false, error: '未开启本地接口放行（ALLOW_LOCAL_AI_URL=1）' }
-    return { ok: true, url: u.toString().replace(/\/+$/, '') }
+    return { ok: true, url: u.toString().replace(/\/+$/, ''), resolvedIp: '127.0.0.1', family: 4 }
   }
   try {
     const addrs = await dns.lookup(host, { all: true })
     if (!addrs.length || addrs.some(a => isBlockedIp(a.address, allowLocal))) {
       return { ok: false, error: '目标域名解析到了受限内网地址' }
     }
+    return { ok: true, url: u.toString().replace(/\/+$/, ''), resolvedIp: addrs[0].address, family: addrs[0].family }
   } catch {
     return { ok: false, error: '目标域名无法解析，已拒绝出站连接' }
   }
-  return { ok: true, url: u.toString().replace(/\/+$/, '') }
+}
+
+export function sanitizeCustomPolys(raw) {
+  if (!Array.isArray(raw) || raw.length < 2) return null
+  const cleaned = []
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const item of raw.slice(0, 14)) {
+    if (!item || typeof item !== 'object') continue
+    const role = typeof item.role === 'string' && VALID_ROLES.has(item.role) ? item.role : 'm'
+    if (!Array.isArray(item.pts)) continue
+    const pts = item.pts.slice(0, 16).map(Number)
+    if (pts.length < 6 || pts.length % 2 !== 0 || pts.some(v => !Number.isFinite(v))) continue
+    const bounded = pts.map(v => Math.max(-120, Math.min(120, v)))
+    let area = 0
+    for (let i = 0; i < bounded.length / 2; i++) {
+      const a = bounded[i * 2], b = bounded[i * 2 + 1]
+      const c = bounded[((i + 1) % (bounded.length / 2)) * 2], d = bounded[((i + 1) % (bounded.length / 2)) * 2 + 1]
+      area += a * d - c * b
+    }
+    if (Math.abs(area) * 0.5 < 6) continue
+    for (let i = 0; i < bounded.length; i += 2) {
+      x0 = Math.min(x0, bounded[i]); x1 = Math.max(x1, bounded[i])
+      y0 = Math.min(y0, bounded[i + 1]); y1 = Math.max(y1, bounded[i + 1])
+    }
+    const part = typeof item.part === 'string' && VALID_PARTS.has(item.part) ? item.part : undefined
+    cleaned.push({ role, pts: bounded, ...(part ? { part } : {}), ...(item.flat === true ? { flat: true } : {}) })
+  }
+  if (cleaned.length < 2 || !Number.isFinite(x0)) return null
+  const w = Math.max(10, x1 - x0), h = Math.max(10, y1 - y0), cx = (x0 + x1) * 0.5
+  const scale = Math.min(76 / w, 78 / h, 1.8)
+  return cleaned.map(poly => {
+    const pts = []
+    for (let i = 0; i < poly.pts.length; i += 2) {
+      pts.push(Math.round((poly.pts[i] - cx) * scale * 10) / 10, Math.round((poly.pts[i + 1] - y1) * scale * 10) / 10)
+    }
+    return { ...poly, pts }
+  })
+}
+
+function pinnedPostJson(endpoint, { resolvedIp, family, apiKey, payload, timeoutMs }) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(endpoint)
+    const mod = u.protocol === 'https:' ? https : http
+    const body = JSON.stringify(payload)
+    const req = mod.request({
+      protocol: u.protocol,
+      hostname: u.hostname,
+      port: u.port || (u.protocol === 'https:' ? 443 : 80),
+      path: u.pathname + u.search,
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'content-length': Buffer.byteLength(body),
+        authorization: `Bearer ${apiKey}`,
+      },
+      lookup: (_host, opts, cb) => {
+        if (typeof opts === 'function') return opts(null, resolvedIp, family)
+        if (opts && opts.all) return cb(null, [{ address: resolvedIp, family }])
+        return cb(null, resolvedIp, family)
+      },
+      timeout: timeoutMs,
+    }, (res) => {
+      // 严禁跟随 3xx 重定向（防 SSRF 重定向绕过）
+      if (res.statusCode >= 300 && res.statusCode < 400) {
+        res.resume()
+        return reject(Object.assign(new Error('redirect blocked'), { name: 'RedirectError' }))
+      }
+      let len = 0
+      const chunks = []
+      res.on('data', (c) => {
+        len += c.length
+        if (len > 262144) {
+          req.destroy()
+          return reject(Object.assign(new Error('response too large'), { name: 'TooLargeError' }))
+        }
+        chunks.push(c)
+      })
+      res.on('end', () => resolve({ status: res.statusCode || 502, text: Buffer.concat(chunks).toString('utf8') }))
+    })
+    req.on('timeout', () => { req.destroy(); reject(Object.assign(new Error('timeout'), { name: 'TimeoutError' })) })
+    req.on('error', reject)
+    req.end(body)
+  })
 }
 
 // ---------------- 机械校验器 ----------------
@@ -139,6 +227,11 @@ export function validateConceptPayload(raw, fallbackName = '纸物') {
   if (lookRaw.rainbow === true) look.rainbow = true
   if (lookRaw.ghost === true) look.ghost = true
   if (lookRaw.gold === true) look.gold = true
+  const customPolys = sanitizeCustomPolys(raw.polys ?? lookRaw.customPolys)
+  if (customPolys) {
+    look.customPolys = customPolys
+    look.customId = 'ai_' + crypto.createHash('sha1').update(JSON.stringify(customPolys)).digest('hex').slice(0, 10)
+  }
 
   const tags = Array.isArray(raw.tags)
     ? [...new Set(raw.tags.filter(t => typeof t === 'string' && ALLOWED_TAGS.has(t)))].slice(0, 8)
@@ -238,6 +331,8 @@ export function createAiProxy({ db, env = process.env } = {}) {
         ok: true,
         isCustom: true,
         baseUrl: check.url,
+        resolvedIp: check.resolvedIp,
+        family: check.family,
         apiKey: String(custom.apiKey).trim().slice(0, 256),
         model: String(custom.model || sc.model || 'gpt-4o-mini').trim().slice(0, 80),
         timeoutMs: sc.timeoutMs,
@@ -248,7 +343,7 @@ export function createAiProxy({ db, env = process.env } = {}) {
     }
     const check = await validateAiBaseUrl(sc.baseUrl, { allowLocal: sc.allowLocal })
     if (!check.ok) return { ok: false, status: 400, error: check.error }
-    return { ok: true, isCustom: false, baseUrl: check.url, apiKey: sc.apiKey, model: sc.model, timeoutMs: sc.timeoutMs }
+    return { ok: true, isCustom: false, baseUrl: check.url, resolvedIp: check.resolvedIp, family: check.family, apiKey: sc.apiKey, model: sc.model, timeoutMs: sc.timeoutMs }
   }
 
   async function callChat(target, messages, maxTokens = 260) {
@@ -268,24 +363,21 @@ export function createAiProxy({ db, env = process.env } = {}) {
       : `${target.baseUrl}/chat/completions`
     const t0 = Date.now()
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        redirect: 'error',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${target.apiKey}`,
-        },
-        body: JSON.stringify({
+      const res = await pinnedPostJson(endpoint, {
+        resolvedIp: target.resolvedIp,
+        family: target.family,
+        apiKey: target.apiKey,
+        timeoutMs: target.timeoutMs,
+        payload: {
           model: target.model,
           messages,
           temperature: 0.55,
           max_tokens: maxTokens,
           response_format: { type: 'json_object' },
-        }),
-        signal: AbortSignal.timeout(target.timeoutMs),
+        },
       })
       const latencyMs = Date.now() - t0
-      if (!res.ok) {
+      if (res.status < 200 || res.status >= 300) {
         if (ckey) {
           const cur = circuits.get(ckey) || { fails: 0, openUntil: 0 }
           cur.fails++
@@ -301,16 +393,14 @@ export function createAiProxy({ db, env = process.env } = {}) {
           error: `上游 AI 返回 ${res.status}`,
         }
       }
-      // 限制上游响应体 <= 256 KB，防超大响应体撑爆内存
-      const text = await res.text()
-      if (text.length > 262144) {
-        return { ok: false, status: 502, fallback: true, reason: 'response_too_large', error: '上游返回过大，已回退本机引擎' }
-      }
-      const data = JSON.parse(text)
+      const data = JSON.parse(res.text)
       const content = data?.choices?.[0]?.message?.content || ''
       if (ckey) circuits.delete(ckey)
       return { ok: true, content, latencyMs, model: data?.model || target.model }
     } catch (e) {
+      if (e?.name === 'TooLargeError') {
+        return { ok: false, status: 502, fallback: true, reason: 'response_too_large', error: '上游返回过大，已回退本机引擎' }
+      }
       if (ckey) {
         const cur = circuits.get(ckey) || { fails: 0, openUntil: 0 }
         cur.fails++
@@ -349,6 +439,27 @@ export function createAiProxy({ db, env = process.env } = {}) {
         ], 40)
         if (!r.ok) return r
         return { ok: true, status: 200, latencyMs: r.latencyMs, model: r.model }
+      }
+
+      if (task === 'craft') {
+        const word = String(body?.word || '').trim().slice(0, 18)
+        if (!word) return { ok: false, status: 400, error: '请输入想折的物象词' }
+        const sys = [
+          '你是折纸几何设计师。为任意词语创作一只全新 2D 多边形折纸，仅输出纯 JSON，不要任何解释。',
+          '坐标系：脚底在 y=0，向上为负，x 范围约 -40..40，y 范围约 -75..0。',
+          'polys 为 4~10 个折面多边形数组，每项为 {"role":"m|a|d|l|w|k|o|y|r|g|b|sky|pink|gray|glow","pts":[x1,y1,x2,y2,x3,y3,...],"part":"head|wing|tail|leg|eye(可选)","flat":false}，每个多边形 3~7 个顶点。',
+          `body 兜底造型从 ${[...VALID_BODIES].slice(0, 30).join(',')} 选其一；move 从 ${[...VALID_MOVES].join(',')} 选其一；emits 最多 2 个来自 ${[...VALID_ELEMENTS].join(',')}；tags 最多 5 个来自 ${[...ALLOWED_TAGS].join(',')}；look 为 {h:0-360,s:25-85,l:32-78}；size 为 0.9-1.6；reason 为 15 字内中文简述。`,
+        ].join('\n')
+        const r = await callChat(target, [
+          { role: 'system', content: sys },
+          { role: 'user', content: `请为“${word}”设计全新折纸多边形 JSON` },
+        ], 650)
+        if (!r.ok) return r
+        const parsed = validateConceptPayload(extractJson(r.content), word)
+        if (!parsed || !parsed.look.customPolys) {
+          return { ok: false, status: 502, fallback: true, reason: 'schema_invalid', error: 'AI 生成折面不合规范，已回退本机折法' }
+        }
+        return { ok: true, status: 200, concept: parsed, model: r.model, latencyMs: r.latencyMs }
       }
 
       if (task === 'concept') {
